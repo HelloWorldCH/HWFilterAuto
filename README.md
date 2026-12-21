@@ -10,38 +10,82 @@
 
 ## วิธีใช้
 
-1. ดาวน์โหลด `HWFilterAuto-vX.Y.Z-win-x64.exe` จากหน้า [Releases](../../releases) (ไฟล์เดียว ไม่ต้องติดตั้ง .NET)
-2. เปิดโปรแกรม แล้วเลือก
-   - **ลีค**: รายชื่อมาจาก poe.ninja
-   - **Filter ต้นแบบ**: Filter ที่ใช้อยู่ (เช่นที่ทำจาก FilterBlade) โปรแกรมจะไม่แก้ไฟล์นี้
-   - **ชื่อไฟล์ที่จะสร้าง**: ค่าเริ่มต้นคือ `<ชื่อต้นแบบ>_auto.filter` ในโฟลเดอร์เดียวกัน (ไฟล์เสียงแบบ `sounds/xxx.mp3` จึงยังใช้ได้)
-3. กด **ดึงราคาและสร้าง Filter**
-4. ในเกม: **Options → Game → Item Filter** เลือกไฟล์ `_auto.filter` (ถ้าเลือกไว้แล้ว กด Reload)
+### 1. ดาวน์โหลด
 
-ราคาเปลี่ยนทุกวัน กดสร้างใหม่ได้เรื่อย ๆ: ไฟล์ `_auto` จะถูกเขียนทับ ส่วนไฟล์ต้นแบบไม่ถูกแตะ
+โหลด `HWFilterAuto-vX.Y.Z-win-x64.exe` จากหน้า [Releases](../../releases) แล้วดับเบิลคลิกได้เลย
+(ไฟล์เดียว ไม่ต้องติดตั้ง .NET หรืออะไรเพิ่ม)
 
-## โปรแกรมทำอะไรกับ Filter
+### 2. ตั้งค่าครั้งแรก (โปรแกรมจำไว้ให้)
 
-Filter ของ NeverSink ติดป้ายแต่ละ block ไว้ เช่น `Show # $type->currency $tier->a` โปรแกรมอ่านป้ายนี้แล้ว:
+- **โฟลเดอร์ Filter**: โฟลเดอร์ที่เกมอ่าน Filter ปกติคือ `Documents\My Games\Path of Exile 2`
+  โปรแกรมเปิดโฟลเดอร์ Documents ของ Windows user ที่รันโปรแกรม ถ้าเล่นเกมด้วย Windows user อื่น
+  ให้กด **เลือกโฟลเดอร์…** แล้วเลือกโฟลเดอร์ของ user ที่เล่นเกม
+- **ลีค**: รายชื่อมาจาก poe.ninja เช่น Conquerors of Wraeclast
+- **Filter ต้นแบบ**: Filter ที่ใช้อยู่ (เช่นที่ทำจาก FilterBlade) โปรแกรมจะไม่แก้ไฟล์นี้
+- **ชื่อไฟล์ที่จะสร้าง**: ค่าเริ่มต้นคือ `<ชื่อต้นแบบ>_auto.filter` ในโฟลเดอร์เดียวกัน (ไฟล์เสียง `sounds/xxx.mp3` จึงยังหาเจอ)
 
-- ดึงราคาจาก poe.ninja: Currency, Fragments, Abyssal Bones, Essences, Soul Cores, Idols, Runes, Omens, Expedition,
-  Liquid Emotions, Catalysts, Verisium, Forgemarks, Lineage Gems, Precursor Tablets และ Unique ทุกหมวด
-- ไอเทมที่มีราคา ถูกย้ายไป tier ตามเกณฑ์ (แก้ได้ในแท็บ **เกณฑ์ราคา / ตัวเลือก**, หน่วย div / c / ex):
+### 3. ปรับเกณฑ์ราคา (ถ้าต้องการ)
 
-  | ของทั่วไป | ค่าเริ่มต้น | Unique | ค่าเริ่มต้น |
-  |---|---|---|---|
-  | S | ≥ 1 div | T1 | ≥ 1 div |
-  | A | ≥ 5 c | T2 | ≥ 5 c |
-  | B | ≥ 1 c | T3 | ≥ 1 c |
-  | C | ≥ 5 ex | T4 | ที่เหลือ |
-  | D | ≥ 2 ex | | |
-  | E | ที่เหลือ | | |
+แท็บ **เกณฑ์ราคา / ตัวเลือก** ตั้งได้ว่าราคาเท่าไหร่ไป tier ไหน แต่ละช่องเลือกหน่วยได้ div / c / ex
 
-  หมวดที่จัด: Currency, Liquid Emotions, Catalysts, Essences, Omens, Runes / Soul Cores / Idols, Lineage Gems,
-  Fragments / Tablets, Forgemarks และ Uniques
-- **สี เสียง beam minimap icon และ Show/Hide ของแต่ละ tier ไม่เปลี่ยน**: ถ้าต้นแบบตั้ง tier D เป็น Hide ของที่ย้ายไป D ก็จะถูกซ่อน
-- tier ที่เคยว่าง (NeverSink comment ไว้) จะถูกเปิดเมื่อมีของย้ายเข้า tier ที่ไม่เหลือของจะถูก comment ปิด
-- ส่วนอื่นของ Filter (rare, crafting base, waystone, leveling ฯลฯ) ไม่ถูกแตะเลย
+| ของทั่วไป | ค่าเริ่มต้น | Unique | ค่าเริ่มต้น |
+|---|---|---|---|
+| S | ≥ 1 div | T1 | ≥ 1 div |
+| A | ≥ 5 c | T2 | ≥ 5 c |
+| B | ≥ 1 c | T3 | ≥ 1 c |
+| C | ≥ 5 ex | T4 | ที่เหลือ |
+| D | ≥ 2 ex | | |
+| E | ที่เหลือ | | |
+
+### 4. กด "ดึงราคาและสร้าง Filter"
+
+ใช้เวลาไม่กี่วินาที แล้วโปรแกรมจะเปิดแท็บ **ผลลัพธ์** ให้ดู
+
+- แต่ละแถวบอกราคา, tier เดิม → tier ใหม่, ในเกมแสดงหรือซ่อน และสถานะ (↑ ขึ้น / ↓ ลง)
+- ค้นหาชื่อ หรือกรองตามหมวด / สถานะได้
+- ไม่อยากให้ไอเทมไหนถูกย้าย: คลิกขวา → **ล็อก / ปลดล็อก** แล้วกดสร้างใหม่
+- แท็บ **ของใหม่ที่ Filter ไม่รู้จัก**: ของที่มีราคาแต่ไม่มีชื่อใน Filter ต้นแบบ (ดูหัวข้อด้านล่าง)
+
+### 5. ใช้ในเกม
+
+**Options → Game → Item Filter** แล้วเลือกไฟล์ `_auto` (ถ้าเลือกไว้อยู่แล้ว กด Reload)
+
+### 6. สร้างใหม่เมื่อราคาเปลี่ยน
+
+กดสร้างใหม่ได้เรื่อย ๆ: ไฟล์ `_auto` จะถูกเขียนทับ ส่วนไฟล์ต้นแบบไม่ถูกแตะ
+ถ้าอัปเดต Filter ต้นแบบจาก FilterBlade ก็แค่เลือกไฟล์ใหม่เป็นต้นแบบ
+อยากให้สร้างใหม่อัตโนมัติทุกวัน ใช้ Task Scheduler กับโหมด command line (หัวข้อด้านล่าง)
+
+## โปรแกรมทำงานยังไง
+
+### ทำไมย้าย tier ได้โดยสีกับเสียงไม่เปลี่ยน
+
+Filter ของ NeverSink (ที่ทำจาก FilterBlade) แบ่งเป็น block และแต่ละ block มีป้ายบอกหมวดกับ tier
+เช่น block นี้คือ Currency tier B:
+
+```
+Show # %H7 $type->currency $tier->b !currency_b
+	Class == "Stackable Currency"
+	BaseType == "Chaos Orb" "Gemcutter's Prism" ...   ← รายชื่อไอเทมใน tier นี้
+	SetBackgroundColor 245 105 90 255                 ← สี/เสียงของ tier นี้
+	PlayAlertSound 2 300
+```
+
+ถ้าย้ายชื่อไอเทมจากบรรทัด `BaseType` ของ block หนึ่งไปใส่อีก block ไอเทมนั้นจะได้สีและเสียงของ block ใหม่ทันที
+โปรแกรมจึงแก้แค่บรรทัด `BaseType` ส่วนสี เสียง beam ไอคอน minimap และ Show/Hide ใช้ของ Filter ต้นแบบทั้งหมด
+
+### ขั้นตอนตอนกดปุ่ม
+
+1. **อ่าน Filter ต้นแบบ** แล้วหา block ที่มีป้าย tier ของหมวดที่โปรแกรมจัด: Currency, Essence, Omen,
+   Rune / Soul Core / Idol, Catalyst, Liquid Emotion, Fragment / Tablet, Lineage Gem, Forgemark และ Unique
+2. **ดึงราคาจาก poe.ninja** ของลีคที่เลือก (Currency, Fragments, Abyssal Bones, Essences, Soul Cores, Idols,
+   Runes, Omens, Expedition, Liquid Emotions, Catalysts, Verisium, Forgemarks, Lineage Gems, Precursor Tablets
+   และ Unique ทุกหมวด) พร้อมอัตราแลก div / c / ex ของลีคนั้น
+3. **หา tier ใหม่ของแต่ละไอเทม** ตามเกณฑ์ราคา แล้วย้ายชื่อไปไว้ใน block ของ tier นั้น
+   เช่น `Thaumaturgic Flux (Level 20)` ราคาจริง ~1 c จึงถูกย้ายออกจาก S (พื้นขาวแบบ Divine) ไปอยู่ B
+4. **จัดการ block ที่ว่าง/เต็ม**: tier ที่ไม่เหลือของจะถูก comment ปิด (ถ้าเปิดไว้โดยไม่มีรายชื่อ block
+   จะจับไอเทมทุกชิ้นใน Class นั้น) ส่วน tier ที่เคยว่างแล้วมีของย้ายเข้ามาจะถูกเปิดใช้
+5. **บันทึกไฟล์ใหม่** เป็น `_auto.filter` พร้อมหมายเหตุด้านบนไฟล์ว่าใช้ลีคไหน ราคาเมื่อไหร่ ย้ายไปกี่ไอเทม
 
 ### ของที่ไม่ถูกย้าย
 
@@ -49,6 +93,12 @@ Filter ของ NeverSink ติดป้ายแต่ละ block ไว้ 
 - ของที่ poe.ninja ไม่มีราคา: คง tier เดิมของต้นแบบ (ติ๊กตัวเลือกเพื่อส่งไป tier ต่ำสุดแทนได้)
 - ของที่คลิกขวา **ล็อก** ไว้ในหน้าผลลัพธ์
 - Unique / Tablet ที่มีคนขายน้อยกว่าที่ตั้งไว้ (ค่าเริ่มต้น 5 ชิ้น) ไม่นับราคา เพราะมักเป็นราคาปั่น
+- ส่วนอื่นของ Filter (rare, crafting base, waystone, leveling ฯลฯ) ไม่ถูกแตะเลย
+
+### Show/Hide เป็นของต้นแบบ
+
+แต่ละ tier ยัง Show หรือ Hide ตามที่ Filter ต้นแบบตั้งไว้ เช่นต้นแบบระดับ Very Strict มักตั้ง Currency tier D กับ E
+เป็น Hide ของที่ราคาตกลงไปอยู่ D/E จึงถูกซ่อน ถ้าอยากเห็นให้ลดเกณฑ์ราคา หรือแก้ tier นั้นใน FilterBlade เป็น Show
 
 ### Unique
 
@@ -57,17 +107,19 @@ Filter แยก Unique ได้แค่ตาม base type (เช่น `Hea
 
 ### ของใหม่ที่ Filter ไม่รู้จัก
 
-ถ้า poe.ninja มีของที่ไม่มีชื่ออยู่ใน Filter ต้นแบบเลย โปรแกรมจะ**ไม่เติมชื่อใหม่**ลงไป (กันเกมแจ้ง error ถ้าชื่อไม่ตรง)
+ถ้า poe.ninja มีของที่ไม่มีชื่ออยู่ใน Filter ต้นแบบเลย โปรแกรมจะ**ไม่เติมชื่อใหม่**ลงไป (ชื่อที่เกมไม่รู้จักอาจทำให้ Filter error)
 ของพวกนี้แสดงในแท็บ **ของใหม่ที่ Filter ไม่รู้จัก** และในเกมจะโผล่ตามกฎ unknown item (สีชมพู) ของ NeverSink
 ถ้าอยากให้ครบ ให้อัปเดต Filter ต้นแบบจาก FilterBlade แล้วสร้างใหม่
 
 ## ใช้ผ่าน command line
 
-ถ้าใส่ argument โปรแกรมจะทำงานโดยไม่เปิดหน้าต่าง (เหมาะกับ Task Scheduler ให้สร้างใหม่ทุกวัน):
+ถ้าใส่ argument โปรแกรมจะทำงานโดยไม่เปิดหน้าต่าง เหมาะกับ Task Scheduler ให้สร้างใหม่ทุกวัน
+(ตั้งเกณฑ์ราคาในหน้าต่างก่อนหนึ่งครั้ง โหมดนี้จะใช้ค่าที่บันทึกไว้):
 
 ```powershell
-HWFilterAuto.exe --template "playkite1.0.filter" --league "Conquerors of Wraeclast"
-HWFilterAuto.exe --template "playkite1.0.filter" --output "playkite1.0_auto.filter" --report prices.csv
+HWFilterAuto.exe --template "MyFilter.filter"
+HWFilterAuto.exe --template "MyFilter.filter" --league "Conquerors of Wraeclast"
+HWFilterAuto.exe --template "MyFilter.filter" --output "MyFilter_auto.filter" --report prices.csv
 HWFilterAuto.exe --list-leagues
 ```
 
