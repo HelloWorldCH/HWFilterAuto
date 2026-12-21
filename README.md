@@ -100,3 +100,5 @@ dotnet publish src/HWFilterAuto/HWFilterAuto.csproj -c Release -o publish
 
 ราคาจาก [poe.ninja](https://poe.ninja) · โครงสร้าง tier ตาม [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) / [FilterBlade](https://www.filterblade.xyz)
 ไม่เกี่ยวข้องกับ Grinding Gear Games
+
+License: [MIT](LICENSE)
