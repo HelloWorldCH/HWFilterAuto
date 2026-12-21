@@ -1,0 +1,203 @@
+﻿<Window x:Class="HWFilterAuto.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HWFilterAuto" Height="840" Width="1100" MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="GroupTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <DataTemplate x:Key="TierRowTemplate">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Caption}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding EditorVisibility}" VerticalContentAlignment="Center" />
+                <ComboBox Grid.Column="2" Margin="6,0,0,0" ItemsSource="{Binding Units}"
+                          SelectedItem="{Binding Unit}" Visibility="{Binding EditorVisibility}" />
+                <TextBlock Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding RestText}"
+                           Visibility="{Binding RestVisibility}" VerticalAlignment="Center" Opacity="0.8" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="16,12,16,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Title -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock FontSize="22" FontWeight="SemiBold" Text="HWFilterAuto" />
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="จัด tier ของใน Filter ใหม่ตามราคาจริงของลีคที่เลือก (poe.ninja) — สีและเสียงใช้ของ Filter ต้นแบบทั้งหมด" />
+        </StackPanel>
+
+        <!-- Inputs -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="ลีค" VerticalAlignment="Center" Margin="0,4,12,4" />
+            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="LeagueBox" Margin="0,4" />
+            <Button Grid.Row="0" Grid.Column="2" x:Name="RefreshLeaguesButton" Content="โหลดลีคใหม่" Margin="8,4,0,4"
+                    MinWidth="120" Click="RefreshLeagues_Click" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="โฟลเดอร์ Filter" VerticalAlignment="Center" Margin="0,4,12,4" />
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="FolderBox" Margin="0,4" VerticalContentAlignment="Center"
+                     LostFocus="FolderBox_LostFocus" />
+            <Button Grid.Row="1" Grid.Column="2" Content="เลือกโฟลเดอร์…" Margin="8,4,0,4" MinWidth="120"
+                    Click="BrowseFolder_Click" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Filter ต้นแบบ" VerticalAlignment="Center" Margin="0,4,12,4" />
+            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="TemplateBox" Margin="0,4"
+                      SelectionChanged="TemplateBox_SelectionChanged" />
+            <Button Grid.Row="2" Grid.Column="2" Content="เลือกไฟล์…" Margin="8,4,0,4" MinWidth="120"
+                    Click="BrowseTemplate_Click" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="ชื่อไฟล์ที่จะสร้าง" VerticalAlignment="Center" Margin="0,4,12,4" />
+            <TextBox Grid.Row="3" Grid.Column="1" x:Name="OutputNameBox" Margin="0,4" VerticalContentAlignment="Center" />
+            <Button Grid.Row="3" Grid.Column="2" Content="เปิดโฟลเดอร์" Margin="8,4,0,4" MinWidth="120"
+                    Click="OpenFolder_Click" />
+        </Grid>
+
+        <!-- Generate -->
+        <Grid Grid.Row="2" Margin="0,12,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" x:Name="GenerateButton" Style="{DynamicResource AccentButtonStyle}"
+                    Content="ดึงราคาและสร้าง Filter" FontSize="15" Padding="22,8" Click="Generate_Click" />
+            <TextBlock Grid.Column="1" x:Name="StatusText" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </Grid>
+
+        <TabControl Grid.Row="3" x:Name="Tabs">
+            <!-- Results -->
+            <TabItem Header="ผลลัพธ์" x:Name="ResultsTab">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="ค้นหา" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox x:Name="SearchBox" Width="220" TextChanged="ResultFilter_Changed" VerticalContentAlignment="Center" />
+                        <ComboBox x:Name="CategoryBox" Width="230" Margin="12,0,0,0" SelectionChanged="ResultFilter_Changed" />
+                        <ComboBox x:Name="KindBox" Width="210" Margin="12,0,0,0" SelectionChanged="ResultFilter_Changed" />
+                        <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.7" />
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" x:Name="ResultGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="None" CanUserResizeRows="False"
+                              SelectionMode="Extended">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="ล็อก / ปลดล็อก (ไม่ให้โปรแกรมย้าย tier)" Click="ToggleLock_Click" />
+                                <MenuItem Header="คัดลอกชื่อ" Click="CopyName_Click" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="หมวด" Binding="{Binding Category}" Width="190" />
+                            <DataGridTextColumn Header="ไอเทม" Binding="{Binding Name}" Width="2*" />
+                            <DataGridTextColumn Header="ราคา" Binding="{Binding PriceText}" SortMemberPath="PriceValue" Width="90" />
+                            <DataGridTextColumn Header="tier เดิม" Binding="{Binding From}" Width="78" />
+                            <DataGridTextColumn Header="tier ใหม่" Binding="{Binding To}" Width="78" />
+                            <DataGridTextColumn Header="ในเกม" Binding="{Binding Shown}" Width="68" />
+                            <DataGridTextColumn Header="สถานะ" Binding="{Binding Status}" Width="96" />
+                            <DataGridTextColumn Header="ราคามาจาก" Binding="{Binding Source}" Width="1.5*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Thresholds and options -->
+            <TabItem Header="เกณฑ์ราคา / ตัวเลือก" x:Name="SettingsTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="32" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="เกณฑ์ราคา: ของทั่วไป" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                                       Text="Currency, Essence, Omen, Rune, Soul Core, Idol, Catalyst, Liquid Emotion, Fragment, Tablet, Lineage Gem, Forgemark — ของที่ราคาถึงเกณฑ์ไหนจะไปอยู่ tier นั้น และได้สี/เสียงของ tier นั้นใน Filter ต้นแบบ" />
+                            <ItemsControl x:Name="GeneralTiers" ItemTemplate="{StaticResource TierRowTemplate}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="เกณฑ์ราคา: Unique" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                                       Text="Filter แยก Unique ได้แค่ตาม base type จึงใช้ราคา Unique ที่แพงที่สุดของ base นั้น" />
+                            <ItemsControl x:Name="UniqueTiers" ItemTemplate="{StaticResource TierRowTemplate}" />
+
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="ตัวเลือก" Margin="0,18,0,6" />
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Unique / Tablet ต้องมีคนขายอย่างน้อย" VerticalAlignment="Center" />
+                                <TextBox x:Name="MinListingsBox" Width="60" Margin="8,0" VerticalContentAlignment="Center" />
+                                <TextBlock Text="ชิ้น (กันราคาปลอม)" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <CheckBox x:Name="UnpricedLowestBox" Margin="0,8,0,0">
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="ของที่ poe.ninja ไม่มีราคา → ย้ายไป tier ต่ำสุด (ปกติจะคง tier เดิมของ Filter ต้นแบบ)" />
+                            </CheckBox>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
+                                       Text="ไม่ถูกย้ายเสมอ: ของที่มีเสียงเฉพาะของตัวเอง (เช่น Divine, Mirror) และของที่คลิกขวาล็อกไว้ในหน้าผลลัพธ์ — ทุก tier ยังคง Show/Hide ตาม Filter ต้นแบบ" />
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Priced items the template does not know -->
+            <TabItem Header="ของใหม่ที่ Filter ไม่รู้จัก">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                               Text="ของที่มีราคาบน poe.ninja แต่ไม่มีชื่อใน Filter ต้นแบบ — โปรแกรมไม่เติมชื่อใหม่ลง Filter (กันเกมแจ้ง error) ของพวกนี้จะโผล่ตามกฎ 'unknown item' ของ Filter (สีชมพู) ถ้าอยากให้ครบ ให้อัปเดต Filter ต้นแบบจาก FilterBlade" />
+                    <DataGrid Grid.Row="1" x:Name="UnknownGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="None">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="หมวด poe.ninja" Binding="{Binding Category}" Width="170" />
+                            <DataGridTextColumn Header="ชื่อ / Base" Binding="{Binding Name}" Width="2*" />
+                            <DataGridTextColumn Header="ราคา" Binding="{Binding PriceText}" SortMemberPath="PriceValue" Width="90" />
+                            <DataGridTextColumn Header="ราคามาจาก" Binding="{Binding Source}" Width="2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Log">
+                <TextBox x:Name="LogBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         FontFamily="Consolas" Margin="0,8,0,0" />
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
