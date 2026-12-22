@@ -6,9 +6,33 @@
 > ปัญหาที่แก้: Filter สำเร็จรูป (NeverSink / FilterBlade) จัด tier ไว้ตายตัว บางลีคของบางอย่างมีราคา บางลีคไม่มี
 > เช่นใน 1.0 `Thaumaturgic Flux (Level 20)` อยู่ tier S พื้นขาวเสียงดังเหมือน Divine แต่ราคาจริงแค่ ~1 Chaos
 
+มีให้ใช้ 2 แบบ ผลลัพธ์เหมือนกันทุกไบต์:
+
+- **เว็บ** (โฟลเดอร์ `web/`, deploy บน Vercel): ไม่ต้องลงอะไร เปิดใน browser แล้วใช้ได้เลย
+- **โปรแกรม exe** (Windows): ทำงานแบบไม่ต้องเปิด browser และสั่งผ่าน command line / Task Scheduler ได้
+
 ![หน้าผลลัพธ์](docs/screenshot.png)
 
-## วิธีใช้
+## ใช้ผ่านเว็บ
+
+1. **เลือก Filter ต้นแบบ**
+   - Chrome / Edge: กด **เปิดโฟลเดอร์ Filter ของเกม** แล้วเลือก `Documents\My Games\Path of Exile 2`
+     (browser จะถามสิทธิ์อ่าน/เขียน) แล้วเลือก Filter จากรายการ ครั้งต่อไปกด **ใช้โฟลเดอร์เดิม** ได้เลย
+   - Browser อื่น หรือไม่อยากให้สิทธิ์โฟลเดอร์: ลากไฟล์ `.filter` มาวาง หรือคลิกเลือกไฟล์
+2. **เลือกลีค** และตั้งชื่อไฟล์ที่จะสร้าง (ค่าเริ่มต้น `<ชื่อต้นแบบ>_auto.filter`)
+3. กด **ดึงราคาและสร้าง Filter**
+   - ถ้าเปิดโฟลเดอร์ไว้ เว็บจะบันทึกไฟล์ลงโฟลเดอร์เกมให้เลย
+   - ถ้าไม่ได้เปิด ไฟล์จะถูกดาวน์โหลด ให้ย้ายไปไว้ใน `Documents\My Games\Path of Exile 2`
+4. ในเกม: **Options → Game → Item Filter** เลือกไฟล์ `_auto` (ถ้าเลือกไว้อยู่แล้ว กด Reload)
+
+ไฟล์ Filter ประมวลผลใน browser ทั้งหมด ไม่ถูกส่งขึ้น server ส่วนราคาดึงผ่าน `/api/ninja` ของเว็บเอง
+(poe.ninja ไม่อนุญาตให้ browser เรียกตรง) ซึ่ง cache ไว้ 10 นาที เกณฑ์ราคา ตัวเลือก และรายการที่ล็อกไว้
+เก็บใน browser เครื่องนั้น
+
+หน้าผลลัพธ์แสดง tier เดิม → tier ใหม่ เป็นสีจริงที่จะเห็นในเกม (สีพื้น สีตัวอักษร สีขอบ จาก Filter ต้นแบบ)
+tier ที่ถูกซ่อนจะขีดฆ่าและมีคำว่า "ซ่อน"
+
+## ใช้ผ่านโปรแกรม exe
 
 ### 1. ดาวน์โหลด
 
@@ -135,6 +159,27 @@ HWFilterAuto.exe --list-leagues
 
 ## Build เอง
 
+### เว็บ
+
+ต้องมี [Node.js 22+](https://nodejs.org)
+
+```powershell
+cd web
+npm install
+npm run dev      # http://localhost:5173 (dev server ส่ง /api/ninja ไป poe.ninja ให้)
+npm test
+npm run build
+```
+
+Deploy บน [Vercel](https://vercel.com): Add New Project → import repo นี้ → ตั้ง **Root Directory** เป็น `web`
+(Vercel รู้เองว่าเป็น Vite) หรือรัน `vercel --prod` ในโฟลเดอร์ `web` ส่วน `web/api/ninja.js` เป็น Vercel Function
+ที่ส่งต่อเฉพาะ endpoint ของ poe.ninja ที่ใช้ และ `web/vercel.json` ชี้ `/api/ninja/*` มาที่มัน
+
+ส่วนจัด tier ใน `web/src/core/` แปลงมาจาก `src/HWFilterAuto.Core/` ทีละไฟล์ ถ้าแก้กฎการจัด tier ต้องแก้ทั้งสองที่
+และ test ทั้งสองฝั่งใช้ case เดียวกัน
+
+### โปรแกรม exe
+
 ต้องมี [.NET 10 SDK](https://dotnet.microsoft.com/download)
 
 ```powershell
@@ -144,6 +189,7 @@ dotnet publish src/HWFilterAuto/HWFilterAuto.csproj -c Release -o publish
 
 ได้ `publish/HWFilterAuto.exe` ไฟล์เดียว (self-contained) ส่วน tag `vX.Y.Z` ที่ push ขึ้น GitHub จะ build และสร้าง Release ให้เอง
 
+- `web/`: เว็บ (Vite + React + TypeScript + Tailwind) และ Vercel Function `api/ninja.js`
 - `src/HWFilterAuto.Core`: อ่าน/เขียน Filter, ดึงราคา poe.ninja, จัด tier
 - `src/HWFilterAuto`: หน้าต่าง WPF และโหมด command line
 - `tests/HWFilterAuto.Tests`: unit test
