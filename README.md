@@ -173,8 +173,9 @@ npm test
 npm run build
 ```
 
-Deploy บน [Vercel](https://vercel.com): รัน `vercel deploy --prod` ในโฟลเดอร์ `web` หรือ import repo นี้ใน Vercel
-แล้วตั้ง **Root Directory** เป็น `web` ส่วน `web/vercel.json` กำหนดให้ build แบบ Vite (ออกที่ `dist`) และชี้
+Deploy บน [Vercel](https://vercel.com): project เชื่อมกับ repo นี้แล้ว (Root Directory = `web`) push ขึ้น `main`
+เมื่อไหร่ Vercel build และขึ้นเว็บให้เอง ถ้าจะ deploy มือ ให้รัน `vercel deploy --prod` ที่โฟลเดอร์หลักของ repo
+(`.vercelignore` ส่งขึ้นไปแค่ `web/`) ส่วน `web/vercel.json` กำหนดให้ build แบบ Vite (ออกที่ `dist`) และชี้
 `/api/ninja/*` ไปที่ `web/api/ninja.js` ซึ่งเป็น Vercel Function ที่ส่งต่อเฉพาะ endpoint ของ poe.ninja ที่ใช้
 
 ส่วนจัด tier ใน `web/src/core/` แปลงมาจาก `src/HWFilterAuto.Core/` ทีละไฟล์ ถ้าแก้กฎการจัด tier ต้องแก้ทั้งสองที่

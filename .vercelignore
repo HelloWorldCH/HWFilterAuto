@@ -1,0 +1,7 @@
+# Manual `vercel deploy` runs from the repo root (the project's Root Directory is web/):
+# upload only the website, not the desktop app or its build output.
+/*
+!/web
+/web/node_modules
+/web/dist
+/web/.env*

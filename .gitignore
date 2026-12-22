@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 HWFilterAuto.settings.json
 *.filter.bak
 publish/
+
+# Vercel CLI link (manual deploys run from the repo root)
+.vercel
