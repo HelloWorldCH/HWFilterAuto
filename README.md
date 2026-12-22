@@ -8,12 +8,14 @@
 
 มีให้ใช้ 2 แบบ ผลลัพธ์เหมือนกันทุกไบต์:
 
-- **เว็บ** (โฟลเดอร์ `web/`, deploy บน Vercel): ไม่ต้องลงอะไร เปิดใน browser แล้วใช้ได้เลย
+- **เว็บ: https://hw-filter-auto.vercel.app** ไม่ต้องลงอะไร เปิดใน browser แล้วใช้ได้เลย (โค้ดอยู่ในโฟลเดอร์ `web/`)
 - **โปรแกรม exe** (Windows): ทำงานแบบไม่ต้องเปิด browser และสั่งผ่าน command line / Task Scheduler ได้
 
 ![หน้าผลลัพธ์](docs/screenshot.png)
 
 ## ใช้ผ่านเว็บ
+
+เปิด **https://hw-filter-auto.vercel.app** แล้ว
 
 1. **เลือก Filter ต้นแบบ**
    - Chrome / Edge: กด **เปิดโฟลเดอร์ Filter ของเกม** แล้วเลือก `Documents\My Games\Path of Exile 2`
@@ -171,9 +173,9 @@ npm test
 npm run build
 ```
 
-Deploy บน [Vercel](https://vercel.com): Add New Project → import repo นี้ → ตั้ง **Root Directory** เป็น `web`
-(Vercel รู้เองว่าเป็น Vite) หรือรัน `vercel --prod` ในโฟลเดอร์ `web` ส่วน `web/api/ninja.js` เป็น Vercel Function
-ที่ส่งต่อเฉพาะ endpoint ของ poe.ninja ที่ใช้ และ `web/vercel.json` ชี้ `/api/ninja/*` มาที่มัน
+Deploy บน [Vercel](https://vercel.com): รัน `vercel deploy --prod` ในโฟลเดอร์ `web` หรือ import repo นี้ใน Vercel
+แล้วตั้ง **Root Directory** เป็น `web` ส่วน `web/vercel.json` กำหนดให้ build แบบ Vite (ออกที่ `dist`) และชี้
+`/api/ninja/*` ไปที่ `web/api/ninja.js` ซึ่งเป็น Vercel Function ที่ส่งต่อเฉพาะ endpoint ของ poe.ninja ที่ใช้
 
 ส่วนจัด tier ใน `web/src/core/` แปลงมาจาก `src/HWFilterAuto.Core/` ทีละไฟล์ ถ้าแก้กฎการจัด tier ต้องแก้ทั้งสองที่
 และ test ทั้งสองฝั่งใช้ case เดียวกัน
