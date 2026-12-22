@@ -60,6 +60,14 @@ public sealed class TierSettings
     /// <summary>Item names never moved, whatever their price.</summary>
     public List<string> Locked { get; set; } = [];
 
+    /// <summary>An item worth at least this much that the filter would hide is reported.</summary>
+    public double HiddenWarnMin { get; set; } = 5;
+
+    public CurrencyUnit HiddenWarnUnit { get; set; } = CurrencyUnit.Chaos;
+
+    /// <summary>Add a Show block at the top of the filter for those items (the safety net).</summary>
+    public bool RescueHidden { get; set; } = true;
+
     public static TierSettings CreateDefault()
     {
         var settings = new TierSettings

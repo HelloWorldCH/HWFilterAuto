@@ -3,6 +3,8 @@
 
 export const HEADER_START = '# [HWFilterAuto]'
 export const HEADER_END = '# [/HWFilterAuto]'
+export const SAFETY_START = '# [HWFilterAuto safety]'
+export const SAFETY_END = '# [/HWFilterAuto safety]'
 
 /** The look of a block in game, read from its Set...Color lines (r, g, b, a 0-255). */
 export interface BlockStyle {
@@ -124,6 +126,30 @@ export class FilterDocument {
     this.blocks = parseBlocks(this.lines)
   }
 
+  /** Removes the safety blocks an earlier run put in, so a generated file can be used as a template. */
+  removeSafetyRegion(): void {
+    const startIndex = this.lines.findIndex((l) => l.trim().startsWith(SAFETY_START))
+    if (startIndex < 0) return
+    let endIndex = -1
+    for (let i = startIndex; i < this.lines.length; i++) {
+      if (this.lines[i].trim() === SAFETY_END) {
+        endIndex = i
+        break
+      }
+    }
+    if (endIndex < 0) return
+    let count = endIndex - startIndex + 1
+    if (endIndex + 1 < this.lines.length && this.lines[endIndex + 1].length === 0) count++
+    this.lines.splice(startIndex, count)
+    this.blocks = parseBlocks(this.lines)
+  }
+
+  /** Puts lines at the very top of the file (the safety blocks, so that they win over every other block). */
+  insertAtTop(lines: string[]): void {
+    this.lines.splice(0, 0, ...lines)
+    this.blocks = parseBlocks(this.lines)
+  }
+
   private rewriteBlock(block: FilterBlock, names: string[]): string[] {
     const source = this.lines.slice(block.start, block.end)
 
@@ -171,7 +197,7 @@ function uncommentHeader(line: string): string {
   return line.replace(COMMENTED_HEADER, (_m, ws: string, action: string) => `${ws}${action} `)
 }
 
-function uncomment(line: string): string {
+export function uncomment(line: string): string {
   const hash = line.indexOf('#')
   if (hash < 0 || line.slice(0, hash).trim().length !== 0) return line
   return line.slice(0, hash) + line.slice(hash + 1)

@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly ObservableCollection<ResultRow> _rows = [];
     private readonly ObservableCollection<UnknownRow> _unknown = [];
+    private readonly ObservableCollection<HiddenRow> _hidden = [];
     private List<TierRow> _generalRows = [];
     private List<TierRow> _uniqueRows = [];
     private PriceBook? _lastPrices;
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
 
         ResultGrid.ItemsSource = _rows;
         UnknownGrid.ItemsSource = _unknown;
+        HiddenGrid.ItemsSource = _hidden;
+        HiddenWarnUnitBox.ItemsSource = new[] { "div", "c", "ex" };
         CollectionViewSource.GetDefaultView(_rows).Filter = FilterRow;
         KindBox.ItemsSource = KindFilters;
         KindBox.SelectedIndex = 0;
@@ -159,6 +162,9 @@ public partial class MainWindow : Window
         UniqueTiers.ItemsSource = _uniqueRows;
         MinListingsBox.Text = _settings.Tiers.MinListings.ToString(CultureInfo.InvariantCulture);
         UnpricedLowestBox.IsChecked = _settings.Tiers.UnpricedToLowest;
+        HiddenWarnBox.Text = _settings.Tiers.HiddenWarnMin.ToString("0.###", CultureInfo.InvariantCulture);
+        HiddenWarnUnitBox.SelectedItem = Rates.ShortName(_settings.Tiers.HiddenWarnUnit);
+        RescueHiddenBox.IsChecked = _settings.Tiers.RescueHidden;
     }
 
     /// <summary>Copies the window's fields into the settings; returns an error message, or null.</summary>
@@ -178,6 +184,11 @@ public partial class MainWindow : Window
             return "จำนวนคนขายขั้นต่ำต้องเป็นตัวเลข";
         _settings.Tiers.MinListings = minListings;
         _settings.Tiers.UnpricedToLowest = UnpricedLowestBox.IsChecked == true;
+        if (!TryParseNumber(HiddenWarnBox.Text, out var warnMin) || warnMin < 0)
+            return "ราคาที่ถือว่าแพงต้องเป็นตัวเลข";
+        _settings.Tiers.HiddenWarnMin = warnMin;
+        _settings.Tiers.HiddenWarnUnit = TierRow.ParseUnit(HiddenWarnUnitBox.SelectedItem as string ?? "c");
+        _settings.Tiers.RescueHidden = RescueHiddenBox.IsChecked == true;
         _settings.FilterFolder = FolderBox.Text.Trim();
         _settings.TemplatePath = (TemplateBox.SelectedItem as TemplateItem)?.Path;
         _settings.OutputName = OutputNameBox.Text.Trim();
@@ -264,7 +275,16 @@ public partial class MainWindow : Window
             Tabs.SelectedItem = ResultsTab;
 
             var rates = prices.Rates;
-            SetStatus($"สร้างแล้ว: {Path.GetFileName(result.OutputPath)} — ย้าย {result.Retier.Moved} ไอเทม  |  1 div = {rates.ExaltedPerDivine:0.#} ex = {rates.ChaosPerDivine:0.#} c  |  ในเกม: Options → Game → Item Filter → เลือกไฟล์นี้");
+            var stillHidden = result.Hidden.Count(h => !h.Rescued);
+            var warn = HiddenAudit.WarnLabel(_settings.Tiers);
+            var hiddenNote = result.Hidden.Count == 0
+                ? $"  |  ไม่มีของราคา ≥ {warn} ที่ถูกซ่อน"
+                : stillHidden == 0
+                    ? $"  |  ⚠ ต้นแบบซ่อนของราคา ≥ {warn} อยู่ {result.Hidden.Count} ชิ้น — เปิดให้แสดงแล้ว (ดูแท็บ ของแพงที่ถูกซ่อน)"
+                    : $"  |  ⚠ ของราคา ≥ {warn} {stillHidden} ชิ้นจะถูกซ่อนในเกม (ดูแท็บ ของแพงที่ถูกซ่อน)";
+            SetStatus($"สร้างแล้ว: {Path.GetFileName(result.OutputPath)} — ย้าย {result.Retier.Moved} ไอเทม  |  1 div = {rates.ExaltedPerDivine:0.#} ex = {rates.ChaosPerDivine:0.#} c{hiddenNote}  |  ในเกม: Options → Game → Item Filter → เลือกไฟล์นี้");
+            foreach (var h in result.Hidden)
+                Log($"ซ่อนของแพง: {h.Name} ({rates.Format(h.Price.Divine)}) บรรทัด {h.HiddenByLine}: {h.HiddenByHeader} → {(h.Rescued ? $"แสดงแล้วด้วยสีของ {h.RescueTier}" : "ยังถูกซ่อน")}");
             Log($"เขียน {result.OutputPath} (จากต้นแบบ {template.Path})");
             if (result.BackupPath is not null)
                 Log($"สำรองไฟล์เดิมไว้ที่ {result.BackupPath}");
@@ -338,6 +358,25 @@ public partial class MainWindow : Window
                 Source = item.Source == item.Key ? "" : item.Source,
             });
         }
+
+        _hidden.Clear();
+        foreach (var h in result.Hidden)
+        {
+            _hidden.Add(new HiddenRow
+            {
+                Name = h.Rarity == Rarity.Unique ? $"{h.Name} (Unique)" : h.Name,
+                PriceValue = h.Price.Divine,
+                PriceText = rates.Format(h.Price.Divine),
+                Source = h.Price.Source == h.Name ? h.TypeLabel : $"{h.Price.Source} ({h.TypeLabel})",
+                HiddenBy = $"{(h.Reason == HiddenReason.OwnBlock ? "tier ของมันเองตั้งเป็น Hide" : "block อื่นที่อยู่ก่อนซ่อนไว้")} · บรรทัด {h.HiddenByLine}: {h.HiddenByHeader}",
+                Outcome = h.Rescued ? $"แสดงแล้ว (สีของ {(h.RescueTier.Length > 0 ? h.RescueTier : "block เดิม")})" : "ยังถูกซ่อน",
+            });
+        }
+        var warnText = HiddenAudit.WarnLabel(_settings.Tiers);
+        HiddenTab.Header = result.Hidden.Count > 0 ? $"ของแพงที่ถูกซ่อน ({result.Hidden.Count})" : "ของแพงที่ถูกซ่อน";
+        HiddenHint.Text = result.Hidden.Count == 0
+            ? $"ไม่พบของราคา ≥ {warnText} ที่ถูก Filter ซ่อน"
+            : $"ของราคา ≥ {warnText} ที่ Filter ต้นแบบจะซ่อน (จำลองของดรอปปกติในแมพ area level 80 แล้วไล่ block จากบนลงล่างแบบเดียวกับเกม) — ถ้าไม่ได้ตั้งใจ แก้ใน FilterBlade ให้ tier หรือ block ที่บอกไว้เป็น Show หรือเปิดตัวเลือก \"แสดงของพวกนี้เสมอ\"";
 
         var categories = new List<string> { AllCategories };
         categories.AddRange(_rows.Select(r => r.Category).Distinct());
@@ -500,6 +539,16 @@ public sealed class ResultRow
     public string Source { get; init; } = "";
     public TierChangeKind Kind { get; init; }
     public bool HasPrice { get; init; }
+}
+
+public sealed class HiddenRow
+{
+    public string Name { get; init; } = "";
+    public string PriceText { get; init; } = "";
+    public double PriceValue { get; init; }
+    public string Source { get; init; } = "";
+    public string HiddenBy { get; init; } = "";
+    public string Outcome { get; init; } = "";
 }
 
 public sealed class UnknownRow

@@ -12,7 +12,11 @@ public sealed record TierChange(
     string OldTier,
     string NewTier,
     bool NewShown,
-    TierChangeKind Kind);
+    TierChangeKind Kind)
+{
+    /// <summary>Whether the written file shows the item; FilterGenerator sets it from a simulation of the whole file.</summary>
+    public bool NewShown { get; set; } = NewShown;
+}
 
 public enum TierChangeKind
 {
@@ -87,16 +91,7 @@ public static class Retierer
         // The block each tier's items go to. A tier can have extra blocks with the same tag (the
         // Divine Orb has its own block with its own sound inside tier S): the one with the most
         // names is the tier's list, the others are styled by hand and left alone.
-        var targets = new Dictionary<string, FilterBlock>(StringComparer.Ordinal);
-        foreach (var tier in profile.Tiers)
-        {
-            var main = blocks.Where(b => b.Tier == tier.Tier)
-                .OrderByDescending(b => b.BaseTypes.Count)
-                .ThenBy(b => b.Start)
-                .FirstOrDefault();
-            if (main is not null)
-                targets[tier.Tier] = main;
-        }
+        var targets = TierTargets(blocks, profile);
         if (targets.Count == 0)
             return;
 
@@ -158,6 +153,23 @@ public static class Retierer
         }
     }
 
+    /// <summary>For each tier of the profile, the block that holds its list: the one with the most names.</summary>
+    public static Dictionary<string, FilterBlock> TierTargets(IEnumerable<FilterBlock> blocks, TierProfile profile)
+    {
+        var list = blocks.ToList();
+        var targets = new Dictionary<string, FilterBlock>(StringComparer.Ordinal);
+        foreach (var tier in profile.Tiers)
+        {
+            var main = list.Where(b => b.Tier == tier.Tier)
+                .OrderByDescending(b => b.BaseTypes.Count)
+                .ThenBy(b => b.Start)
+                .FirstOrDefault();
+            if (main is not null)
+                targets[tier.Tier] = main;
+        }
+        return targets;
+    }
+
     /// <summary>
     /// How far under a threshold a price may be and still count: poe.ninja's Chaos Orb price and its
     /// Chaos rate differ a little (0.9998 c for one Chaos Orb), and "1 c" should include the Chaos Orb.
@@ -195,6 +207,6 @@ public static class Retierer
         throw new InvalidOperationException("No tier block found.");
     }
 
-    private static string LabelOf(TierProfile profile, string tier) =>
+    public static string LabelOf(TierProfile profile, string tier) =>
         profile.Tiers.FirstOrDefault(t => t.Tier == tier)?.Label is { Length: > 0 } label ? label : tier;
 }

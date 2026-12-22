@@ -53,6 +53,46 @@ export function ThresholdsPanel({ settings, onChange }: Props) {
           ของที่ poe.ninja ไม่มีราคา → ย้ายไป tier ต่ำสุด (ปกติจะคง tier เดิมของ Filter ต้นแบบ)
         </label>
 
+        <h3 className="mt-6 text-base font-semibold">กันของแพงโดนซ่อน</h3>
+        <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          แจ้งเตือนเมื่อของราคา ≥
+          <input
+            type="number"
+            min={0}
+            step="any"
+            className="input w-20"
+            value={settings.hiddenWarnMin}
+            onChange={(e) => {
+              const value = e.target.valueAsNumber
+              if (Number.isFinite(value) && value >= 0) onChange({ ...settings, hiddenWarnMin: value })
+            }}
+          />
+          <select
+            className="input w-20"
+            value={settings.hiddenWarnUnit}
+            onChange={(e) => onChange({ ...settings, hiddenWarnUnit: e.target.value as CurrencyUnit })}
+          >
+            {UNITS.map((u) => (
+              <option key={u} value={u}>
+                {unitShortName(u)}
+              </option>
+            ))}
+          </select>
+          ถูก Filter ซ่อน
+        </label>
+        <label className="mt-3 flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 accent-amber-500"
+            checked={settings.rescueHidden}
+            onChange={(e) => onChange({ ...settings, rescueHidden: e.target.checked })}
+          />
+          <span>
+            แสดงของพวกนี้เสมอ: เพิ่ม block ไว้บนสุดของไฟล์ ใช้สี/เสียงของ tier ที่ราคาควรได้
+            <span className="block text-zinc-400">ปิดถ้าตั้งใจซ่อนเอง (โปรแกรมจะแค่แจ้งเตือน)</span>
+          </span>
+        </label>
+
         {settings.locked.length > 0 && (
           <div className="mt-4">
             <div className="text-sm text-zinc-400">ล็อกไว้ ({settings.locked.length}) — คลิกเพื่อปลดล็อก</div>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { HiddenPanel } from './components/HiddenPanel.tsx'
 import { ResultsTable } from './components/ResultsTable.tsx'
 import { ThresholdsPanel } from './components/ThresholdsPanel.tsx'
+import { hiddenWarnLabel } from './core/audit.ts'
 import { HEADER_START } from './core/filterDocument.ts'
 import { defaultOutputName, type GenerateResult, generateFilter } from './core/generate.ts'
 import { getLeagues, getPriceBook, type LeagueInfo, type PriceBook } from './core/prices.ts'
@@ -32,7 +34,7 @@ interface Template {
   bytes?: Uint8Array
 }
 
-type Tab = 'results' | 'settings' | 'unknown'
+type Tab = 'results' | 'settings' | 'unknown' | 'hidden'
 
 interface Outcome {
   result: GenerateResult
@@ -184,6 +186,10 @@ export default function App() {
   }
 
   const rates = outcome?.result.prices.rates
+  const hidden = outcome?.result.hidden ?? []
+  const stillHidden = hidden.filter((h) => !h.rescued)
+  const rescuedNames = new Set(hidden.filter((h) => h.rescued).map((h) => h.name))
+  const warnLabel = hiddenWarnLabel(settings)
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -357,6 +363,31 @@ export default function App() {
           )}
         </div>
       </div>
+      {outcome && hidden.length > 0 && (
+        <div
+          className={`mt-3 rounded border px-4 py-3 text-sm ${
+            stillHidden.length === 0
+              ? 'border-amber-500/40 bg-amber-500/10 text-amber-100'
+              : 'border-red-500/50 bg-red-500/10 text-red-100'
+          }`}
+        >
+          {stillHidden.length === 0
+            ? `⚠ Filter ต้นแบบซ่อนของราคา ≥ ${warnLabel} อยู่ ${hidden.length} ชิ้น — ไฟล์ที่สร้างเปิดให้แสดงแล้ว`
+            : `⚠ ของราคา ≥ ${warnLabel} ${stillHidden.length} ชิ้นจะถูกซ่อนในเกม`}{' '}
+          (
+          {hidden
+            .slice(0, 3)
+            .map((h) => `${h.price.source !== h.name ? h.price.source : h.name} ${formatPrice(outcome.result.prices.rates, h.price.divine)}`)
+            .join(', ')}
+          {hidden.length > 3 ? ', …' : ''}){' '}
+          <button className="link" onClick={() => setTab('hidden')}>
+            ดูรายการ
+          </button>
+        </div>
+      )}
+      {outcome && hidden.length === 0 && (
+        <p className="mt-2 text-xs text-emerald-400">ตรวจแล้ว: ไม่มีของราคา ≥ {warnLabel} ที่ถูก Filter ซ่อน</p>
+      )}
       {warnings.length > 0 && (
         <p className="mt-2 text-xs text-amber-300/80">poe.ninja บางหมวดโหลดไม่ได้: {warnings.join(' · ')}</p>
       )}
@@ -367,6 +398,7 @@ export default function App() {
           [
             ['results', 'ผลลัพธ์'],
             ['settings', 'เกณฑ์ราคา / ตัวเลือก'],
+            ['hidden', `ของแพงที่ถูกซ่อน${hidden.length > 0 ? ` (${hidden.length})` : ''}`],
             ['unknown', 'ของใหม่ที่ Filter ไม่รู้จัก'],
           ] as [Tab, string][]
         ).map(([key, label]) => (
@@ -385,11 +417,23 @@ export default function App() {
       <div className="mt-4">
         {tab === 'results' &&
           (outcome && rates ? (
-            <ResultsTable changes={outcome.result.retier.changes} rates={rates} settings={settings} onToggleLock={toggleLock} />
+            <ResultsTable
+              changes={outcome.result.retier.changes}
+              rates={rates}
+              settings={settings}
+              rescued={rescuedNames}
+              onToggleLock={toggleLock}
+            />
           ) : (
             <p className="text-sm text-zinc-400">กด "ดึงราคาและสร้าง Filter" แล้วผลจะแสดงที่นี่</p>
           ))}
         {tab === 'settings' && <ThresholdsPanel settings={settings} onChange={setSettings} />}
+        {tab === 'hidden' &&
+          (outcome && rates ? (
+            <HiddenPanel hidden={hidden} rates={rates} warnLabel={warnLabel} />
+          ) : (
+            <p className="text-sm text-zinc-400">สร้าง Filter ก่อน แล้วผลการตรวจจะแสดงที่นี่</p>
+          ))}
         {tab === 'unknown' &&
           (outcome && rates ? (
             <div>

@@ -73,15 +73,7 @@ function retierType(
   // The block each tier's items go to. A tier can have extra blocks with the same tag (the Divine Orb
   // has its own block with its own sound inside tier S): the one with the most names is the tier's
   // list, the others are styled by hand and left alone.
-  const targets = new Map<string, FilterBlock>()
-  for (const tier of profile.tiers) {
-    let main: FilterBlock | undefined
-    for (const b of blocks) {
-      if (b.tier !== tier.tier) continue
-      if (!main || b.baseTypes.length > main.baseTypes.length) main = b
-    }
-    if (main) targets.set(tier.tier, main)
-  }
+  const targets = tierTargets(blocks, profile)
   if (targets.size === 0) return
 
   const targetSet = new Set(targets.values())
@@ -145,6 +137,20 @@ function retierType(
   }
 }
 
+/** For each tier of the profile, the block that holds its list: the one with the most names. */
+export function tierTargets(blocks: FilterBlock[], profile: TierProfile): Map<string, FilterBlock> {
+  const targets = new Map<string, FilterBlock>()
+  for (const tier of profile.tiers) {
+    let main: FilterBlock | undefined
+    for (const b of blocks) {
+      if (b.tier !== tier.tier) continue
+      if (!main || b.baseTypes.length > main.baseTypes.length) main = b
+    }
+    if (main) targets.set(tier.tier, main)
+  }
+  return targets
+}
+
 /** The highest tier whose minimum the price reaches; the last tier otherwise. */
 export function chooseTier(profile: TierProfile, divine: number, rates: Rates): string {
   for (const tier of profile.tiers) {
@@ -171,7 +177,7 @@ function resolveBlock(profile: TierProfile, targets: Map<string, FilterBlock>, t
   throw new Error('No tier block found.')
 }
 
-function labelOf(profile: TierProfile, tier: string): string {
+export function labelOf(profile: TierProfile, tier: string): string {
   const label = profile.tiers.find((t) => t.tier === tier)?.label
   return label ? label : tier
 }

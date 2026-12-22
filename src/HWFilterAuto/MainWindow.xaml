@@ -168,9 +168,49 @@
                             </CheckBox>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
                                        Text="ไม่ถูกย้ายเสมอ: ของที่มีเสียงเฉพาะของตัวเอง (เช่น Divine, Mirror) และของที่คลิกขวาล็อกไว้ในหน้าผลลัพธ์ — ทุก tier ยังคง Show/Hide ตาม Filter ต้นแบบ" />
+
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="กันของแพงโดนซ่อน" Margin="0,18,0,6" />
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="แจ้งเตือนเมื่อของราคา ≥" VerticalAlignment="Center" />
+                                <TextBox x:Name="HiddenWarnBox" Width="60" Margin="8,0" VerticalContentAlignment="Center" />
+                                <ComboBox x:Name="HiddenWarnUnitBox" Width="80" />
+                                <TextBlock Text="ถูก Filter ซ่อน" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <CheckBox x:Name="RescueHiddenBox" Margin="0,8,0,0">
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="แสดงของพวกนี้เสมอ: เพิ่ม block ไว้บนสุดของไฟล์ ใช้สี/เสียงของ tier ที่ราคาควรได้ (ปิดถ้าตั้งใจซ่อนเอง โปรแกรมจะแค่แจ้งเตือน)" />
+                            </CheckBox>
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
+            </TabItem>
+
+            <!-- Valuable items the template would hide -->
+            <TabItem Header="ของแพงที่ถูกซ่อน" x:Name="HiddenTab">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="HiddenHint" Style="{StaticResource Hint}" Margin="0,0,0,8"
+                               Text="สร้าง Filter ก่อน แล้วผลการตรวจจะแสดงที่นี่" />
+                    <DataGrid Grid.Row="1" x:Name="HiddenGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="None">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ไอเทม" Binding="{Binding Name}" Width="1.2*" />
+                            <DataGridTextColumn Header="ราคา" Binding="{Binding PriceText}" SortMemberPath="PriceValue" Width="90" />
+                            <DataGridTextColumn Header="ราคามาจาก" Binding="{Binding Source}" Width="1.2*" />
+                            <DataGridTextColumn Header="ซ่อนโดย" Binding="{Binding HiddenBy}" Width="2.4*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="ผล" Binding="{Binding Outcome}" Width="1.2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
             </TabItem>
 
             <!-- Priced items the template does not know -->

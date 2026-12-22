@@ -18,10 +18,12 @@ interface Props {
   changes: TierChange[]
   rates: Rates
   settings: TierSettings
+  /** Names a safety block shows although the template would hide them. */
+  rescued: Set<string>
   onToggleLock: (name: string) => void
 }
 
-export function ResultsTable({ changes, rates, settings, onToggleLock }: Props) {
+export function ResultsTable({ changes, rates, settings, rescued, onToggleLock }: Props) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [kind, setKind] = useState<Kind>('moved')
@@ -96,6 +98,7 @@ export function ResultsTable({ changes, rates, settings, onToggleLock }: Props) 
                       <span className="text-zinc-500">→</span>
                       <TierBadge label={c.newTier} style={c.newStyle} shown={c.newShown} />
                       {!c.newShown && <span className="text-xs text-zinc-500">ซ่อน</span>}
+                      {rescued.has(c.name) && <span className="text-xs text-amber-400" title="Filter ต้นแบบซ่อนไว้ แต่ block กันซ่อนแสดงให้">กันซ่อน</span>}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
@@ -103,6 +106,7 @@ export function ResultsTable({ changes, rates, settings, onToggleLock }: Props) 
                       <span className="text-xs text-zinc-500">
                         {c.kind === 'Same' ? 'ตรงแล้ว' : c.kind === 'NoPrice' ? 'ไม่มีราคา' : 'ไม่ย้าย'}
                         {!c.newShown && ' · ซ่อน'}
+                        {rescued.has(c.name) && ' · กันซ่อน'}
                       </span>
                     </span>
                   )}

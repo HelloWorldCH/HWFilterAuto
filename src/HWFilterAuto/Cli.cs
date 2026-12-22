@@ -21,7 +21,7 @@ internal static class Cli
         Usage:
           HWFilterAuto.exe                       open the window
           HWFilterAuto.exe --template <file> [--league <name>] [--output <file>]
-                           [--min-listings <n>] [--unpriced-lowest] [--report <file.csv>]
+                           [--min-listings <n>] [--unpriced-lowest] [--no-safety] [--report <file.csv>]
           HWFilterAuto.exe --list-leagues
 
           --template   filter to start from (its colours and sounds are kept)
@@ -29,6 +29,8 @@ internal static class Cli
                        else the first current league)
           --output     file to write (default: <template>_auto.filter next to the template)
           --report     also write every item's price and tier to a CSV file
+          --no-safety  only warn about valuable items the template hides; do not add
+                       the Show blocks that keep them visible
         Price thresholds are the ones saved in the window (%APPDATA%\HWFilterAuto\settings.json).
         """;
 
@@ -71,6 +73,7 @@ internal static class Cli
                 case "--report": report = Next(); break;
                 case "--min-listings": tiers.MinListings = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--unpriced-lowest": tiers.UnpricedToLowest = true; break;
+                case "--no-safety": tiers.RescueHidden = false; break;
                 case "--list-leagues":
                     using (var client = new PoeNinjaClient())
                     {
@@ -129,6 +132,23 @@ internal static class Cli
         {
             var price = change.Price is null ? "no price" : rates.Format(change.Price.Divine);
             Console.WriteLine($"  {change.TypeLabel,-26} {change.Name,-42} {price,10}  {change.OldTier,4} -> {change.NewTier,-4} {(change.NewShown ? "" : "(hidden)")}");
+        }
+
+        Console.WriteLine();
+        var warn = HiddenAudit.WarnLabel(tiers);
+        if (result.Hidden.Count == 0)
+        {
+            Console.WriteLine($"Hidden   : no item worth >= {warn} is hidden by this filter");
+        }
+        else
+        {
+            Console.WriteLine($"Hidden   : {result.Hidden.Count} items worth >= {warn} would be hidden by the template" +
+                              (tiers.RescueHidden ? " (shown by the safety blocks at the top)" : " (safety net off: still hidden)"));
+            foreach (var h in result.Hidden)
+            {
+                var label = h.Price.Source == h.Name ? h.Name : $"{h.Name} [{h.Price.Source}]";
+                Console.WriteLine($"  {label,-44} {rates.Format(h.Price.Divine),10}  line {h.HiddenByLine,5}: {h.HiddenByHeader}  -> {(h.Rescued ? "shown as " + h.RescueTier : "HIDDEN")}");
+            }
         }
 
         if (report is not null)

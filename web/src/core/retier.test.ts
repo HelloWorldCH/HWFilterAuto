@@ -66,6 +66,9 @@ function settings(): TierSettings {
     minListings: 5,
     unpricedToLowest: false,
     locked: [],
+    hiddenWarnMin: 5,
+    hiddenWarnUnit: 'Chaos',
+    rescueHidden: true,
   }
 }
 

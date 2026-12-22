@@ -11,6 +11,8 @@ public sealed partial class FilterDocument
 {
     public const string HeaderStart = "# [HWFilterAuto]";
     public const string HeaderEnd = "# [/HWFilterAuto]";
+    public const string SafetyStart = "# [HWFilterAuto safety]";
+    public const string SafetyEnd = "# [/HWFilterAuto safety]";
 
     private FilterDocument(List<string> lines, string newLine, bool hasBom)
     {
@@ -112,6 +114,29 @@ public sealed partial class FilterDocument
         Blocks = ParseBlocks(Lines);
     }
 
+    /// <summary>Removes the safety blocks an earlier run put in, so a generated file can be used as a template.</summary>
+    public void RemoveSafetyRegion()
+    {
+        var startIndex = Lines.FindIndex(l => l.Trim().StartsWith(SafetyStart, StringComparison.Ordinal));
+        if (startIndex < 0)
+            return;
+        var endIndex = Lines.FindIndex(startIndex, l => l.Trim() == SafetyEnd);
+        if (endIndex < 0)
+            return;
+        var count = endIndex - startIndex + 1;
+        if (endIndex + 1 < Lines.Count && Lines[endIndex + 1].Length == 0)
+            count++;
+        Lines.RemoveRange(startIndex, count);
+        Blocks = ParseBlocks(Lines);
+    }
+
+    /// <summary>Puts lines at the very top of the file (the safety blocks, so that they win over every other block).</summary>
+    public void InsertAtTop(IEnumerable<string> lines)
+    {
+        Lines.InsertRange(0, lines);
+        Blocks = ParseBlocks(Lines);
+    }
+
     private IEnumerable<string> RewriteBlock(FilterBlock block, IReadOnlyCollection<string> names)
     {
         var source = Lines.GetRange(block.Start, block.End - block.Start);
@@ -162,7 +187,7 @@ public sealed partial class FilterDocument
 
     private static string UncommentHeader(string line) => CommentedHeader().Replace(line, "${ws}${action} ", 1);
 
-    private static string Uncomment(string line)
+    public static string Uncomment(string line)
     {
         var hash = line.IndexOf('#');
         if (hash < 0 || line[..hash].Trim().Length != 0)

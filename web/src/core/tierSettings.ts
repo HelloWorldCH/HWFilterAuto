@@ -36,6 +36,11 @@ export interface TierSettings {
   unpricedToLowest: boolean
   /** Item names never moved, whatever their price. */
   locked: string[]
+  /** An item worth at least this much that the filter would hide is reported. */
+  hiddenWarnMin: number
+  hiddenWarnUnit: CurrencyUnit
+  /** Add a Show block at the top of the filter for those items (the safety net). */
+  rescueHidden: boolean
 }
 
 export const GENERAL_PROFILE = 'general'
@@ -80,6 +85,9 @@ export function createDefaultSettings(): TierSettings {
     minListings: 5,
     unpricedToLowest: false,
     locked: [],
+    hiddenWarnMin: 5,
+    hiddenWarnUnit: 'Chaos',
+    rescueHidden: true,
   }
 }
 
@@ -93,6 +101,12 @@ export function normalizeSettings(saved: Partial<TierSettings> | null | undefine
     minListings: typeof saved.minListings === 'number' ? saved.minListings : defaults.minListings,
     unpricedToLowest: saved.unpricedToLowest === true,
     locked: Array.isArray(saved.locked) ? saved.locked.filter((l) => typeof l === 'string') : [],
+    hiddenWarnMin: typeof saved.hiddenWarnMin === 'number' ? saved.hiddenWarnMin : defaults.hiddenWarnMin,
+    hiddenWarnUnit:
+      saved.hiddenWarnUnit === 'Divine' || saved.hiddenWarnUnit === 'Chaos' || saved.hiddenWarnUnit === 'Exalted'
+        ? saved.hiddenWarnUnit
+        : defaults.hiddenWarnUnit,
+    rescueHidden: typeof saved.rescueHidden === 'boolean' ? saved.rescueHidden : defaults.rescueHidden,
   }
   for (const [name, profile] of Object.entries(defaults.profiles)) {
     if (!settings.profiles[name]?.tiers?.length) settings.profiles[name] = profile
