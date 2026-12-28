@@ -24,12 +24,20 @@ export interface HiddenItem {
   /** The block that hides it (indexes are those of the document before the safety blocks went in). */
   hiddenBy: FilterBlock
   hiddenByHeader: string
-  /** OwnBlock: a block of its own section set to Hide. OtherBlock: a block from elsewhere that comes first. */
-  reason: 'OwnBlock' | 'OtherBlock'
+  reason: HiddenReason
   /** The block whose conditions and look the safety block copies. */
   rescueBlock: FilterBlock
   rescueTier: string
+  /** The item classes it was judged with (guessed for an item the filter does not name). */
+  classes: string[]
 }
+
+/**
+ * OwnBlock: a block of its own section set to Hide. OtherBlock: a block from elsewhere that comes first.
+ * NotInFilter: the template does not name it and a general block hides it. Only reported: a name the
+ * game does not know would stop the whole filter loading.
+ */
+export type HiddenReason = 'OwnBlock' | 'OtherBlock' | 'NotInFilter'
 
 /** What the program tells the player about a hidden valuable item, once the file is written. */
 export interface HiddenReport {
@@ -40,7 +48,7 @@ export interface HiddenReport {
   /** 1-based line of the hiding block in the written file. */
   hiddenByLine: number
   hiddenByHeader: string
-  reason: 'OwnBlock' | 'OtherBlock'
+  reason: HiddenReason
   rescueTier: string
   /** The written file shows it (a safety block catches it first). */
   rescued: boolean
@@ -50,7 +58,10 @@ export function hiddenWarnLabel(settings: TierSettings): string {
   return `${formatNumber(settings.hiddenWarnMin, 2)} ${unitShortName(settings.hiddenWarnUnit)}`
 }
 
-/** Every priced item the filter names that is worth at least the warning price and would be hidden. */
+/**
+ * Every priced item worth at least the warning price that the filter would hide. Items the filter does
+ * not name are judged as the items of the same poe.ninja category that it does name.
+ */
 export function findHiddenValuables(doc: FilterDocument, prices: ResolvedPrices, settings: TierSettings): HiddenItem[] {
   const sectionTypes = new Set(Object.keys(settings.types))
   const classes = buildClassIndex(doc, sectionTypes)
@@ -64,14 +75,19 @@ export function findHiddenValuables(doc: FilterDocument, prices: ResolvedPrices,
     [prices.uniqueBases, 'Unique'],
   ]
   for (const [map, rarity] of sources) {
+    const peers = categoryPeers(doc, settings, map, known, classes, rarity)
     for (const price of map.values()) {
-      if (price.divine < minDivine || !known.has(price.key)) continue
-      const decision = simulator.decide({ name: price.key, classes: classes(price.key), rarity })
+      if (price.divine < minDivine) continue
+      const inFilter = known.has(price.key)
+      const itemClasses = inFilter ? classes(price.key) : peers.classesOf(price.category)
+      const decision = simulator.decide({ name: price.key, classes: itemClasses, rarity })
       if (decision.shown || !decision.block) continue
 
       const hiddenBy = decision.block
-      const home = homeType(doc, settings, price.key, rarity, hiddenBy)
-      const rescue = rescueFor(doc, settings, home, price.divine, prices.rates, hiddenBy)
+      const home = inFilter ? homeType(doc, settings, price.key, rarity, hiddenBy) : peers.homeOf(price.category)
+      const rescue = inFilter
+        ? rescueFor(doc, settings, home, price.divine, prices.rates, hiddenBy)
+        : { block: hiddenBy, label: '' }
       found.push({
         name: price.key,
         rarity,
@@ -79,9 +95,14 @@ export function findHiddenValuables(doc: FilterDocument, prices: ResolvedPrices,
         price,
         hiddenBy,
         hiddenByHeader: doc.lines[hiddenBy.start].trim(),
-        reason: home !== null && hiddenBy.type === home && hiddenBy.baseTypes.includes(price.key) ? 'OwnBlock' : 'OtherBlock',
+        reason: !inFilter
+          ? 'NotInFilter'
+          : home !== null && hiddenBy.type === home && hiddenBy.baseTypes.includes(price.key)
+            ? 'OwnBlock'
+            : 'OtherBlock',
         rescueBlock: rescue.block,
         rescueTier: rescue.label,
+        classes: itemClasses,
       })
     }
   }
@@ -89,6 +110,57 @@ export function findHiddenValuables(doc: FilterDocument, prices: ResolvedPrices,
   return found.sort(
     (a, b) => b.price.divine - a.price.divine || ordinalCompare(a.name, b.name) || ordinalCompare(a.rarity, b.rarity),
   )
+}
+
+/** Whether a safety block can show the item: only names the template has (the game knows them). */
+export function canRescue(item: { reason: HiddenReason }): boolean {
+  return item.reason !== 'NotInFilter'
+}
+
+/**
+ * What the filter does with the items of one poe.ninja category that it names: their item classes
+ * (those at least half of them have) and the tiered section most of them sit in.
+ */
+function categoryPeers(
+  doc: FilterDocument,
+  settings: TierSettings,
+  map: Map<string, PricedItem>,
+  known: Set<string>,
+  classes: (name: string) => string[],
+  rarity: Rarity,
+) {
+  const names = new Map<string, string[]>()
+  for (const p of map.values()) {
+    if (!known.has(p.key)) continue
+    const list = names.get(p.category)
+    if (list) list.push(p.key)
+    else names.set(p.category, [p.key])
+  }
+  for (const list of names.values()) list.sort(ordinalCompare)
+
+  return {
+    classesOf(category: string): string[] {
+      const peers = names.get(category) ?? []
+      const counts = new Map<string, number>()
+      for (const name of peers) for (const c of new Set(classes(name))) counts.set(c, (counts.get(c) ?? 0) + 1)
+      return [...counts]
+        .filter(([, count]) => count * 2 >= peers.length)
+        .map(([c]) => c)
+        .sort(ordinalCompare)
+    },
+    homeOf(category: string): string | null {
+      const wantedSource = rarity === 'Unique' ? 'UniqueBases' : 'Items'
+      const peers = names.get(category) ?? []
+      let best: string | null = null
+      let bestCount = 0
+      for (const [type, rule] of Object.entries(settings.types)) {
+        if (rule.source !== wantedSource) continue
+        const count = peers.filter((n) => doc.blocks.some((b) => b.type === type && b.baseTypes.includes(n))).length
+        if (count > bestCount) [best, bestCount] = [type, count]
+      }
+      return best
+    },
+  }
 }
 
 /** The tiered section this item belongs to: the hiding block's own, else the first that names it. */
@@ -140,7 +212,7 @@ function rescueFor(
  */
 export function buildSafetyLines(doc: FilterDocument, hidden: HiddenItem[], settings: TierSettings): string[] {
   const groups = new Map<FilterBlock, HiddenItem[]>()
-  for (const item of hidden) {
+  for (const item of hidden.filter(canRescue)) {
     const group = groups.get(item.rescueBlock)
     if (group) group.push(item)
     else groups.set(item.rescueBlock, [item])

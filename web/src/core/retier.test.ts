@@ -64,6 +64,7 @@ function settings(): TierSettings {
     },
     types: { currency: { profile: 'general', source: 'Items', label: 'Currency' } },
     minListings: 5,
+    minTraded: 3,
     unpricedToLowest: false,
     locked: [],
     hiddenWarnMin: 5,
@@ -76,7 +77,7 @@ function prices(...items: [string, number][]): ResolvedPrices {
   const map = new Map<string, PricedItem>(
     items.map(([name, divine]) => [name, { key: name, divine, category: 'Currency', source: name }]),
   )
-  return { rates: RATES, items: map, uniqueBases: new Map() }
+  return { rates: RATES, items: map, uniqueBases: new Map(), thin: new Map() }
 }
 
 function block(doc: FilterDocument, type: string, tier: string, index = 0) {

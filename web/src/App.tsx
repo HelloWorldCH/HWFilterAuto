@@ -7,7 +7,8 @@ import { HEADER_START } from './core/filterDocument.ts'
 import { defaultOutputName, type GenerateResult, generateFilter } from './core/generate.ts'
 import { getLeagues, getPriceBook, type LeagueInfo, type PriceBook } from './core/prices.ts'
 import type { TierSettings } from './core/tierSettings.ts'
-import { formatNumber, formatPrice } from './core/units.ts'
+import { formatNumber, formatPrice, toDivine } from './core/units.ts'
+import { TOLERANCE } from './core/retier.ts'
 import {
   download,
   type FolderFile,
@@ -21,6 +22,7 @@ import {
   requestPermission,
   writeFile,
 } from './lib/folder.ts'
+import { getLog, log, logError, logReport, subscribeLog } from './lib/log.ts'
 import { loadPrefs, savePrefs } from './lib/storage.ts'
 
 const REPO = 'https://github.com/HelloWorldCH/HWFilterAuto'
@@ -34,7 +36,7 @@ interface Template {
   bytes?: Uint8Array
 }
 
-type Tab = 'results' | 'settings' | 'unknown' | 'hidden'
+type Tab = 'results' | 'settings' | 'unknown' | 'hidden' | 'log'
 
 interface Outcome {
   result: GenerateResult
@@ -62,6 +64,8 @@ export default function App() {
   const [warnings, setWarnings] = useState<string[]>([])
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [tab, setTab] = useState<Tab>('settings')
+  const [logLines, setLogLines] = useState(getLog)
+  useEffect(() => subscribeLog(setLogLines), [])
   const pricesRef = useRef<PriceBook | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -73,12 +77,16 @@ export default function App() {
   useEffect(() => {
     getLeagues()
       .then((list) => {
+        log(`leagues: ${list.map((l) => l.name).join(', ')}`)
         setLeagues(list)
         setLeague((saved) =>
           list.some((l) => l.name === saved) ? saved : ((list.find((l) => !l.old && !l.hardcore) ?? list[0])?.name ?? ''),
         )
       })
-      .catch((e) => setError(`โหลดรายชื่อลีคจาก poe.ninja ไม่ได้: ${e instanceof Error ? e.message : e}`))
+      .catch((e) => {
+        logError('leagues', e)
+        setError(`โหลดรายชื่อลีคจาก poe.ninja ไม่ได้: ${e instanceof Error ? e.message : e}`)
+      })
   }, [])
 
   const chooseTemplate = useCallback((next: Template) => {
@@ -90,6 +98,7 @@ export default function App() {
   const openFolder = useCallback(
     async (dir: FileSystemDirectoryHandle) => {
       const files = await listFilters(dir)
+      log(`folder ${dir.name}: ${files.length} filters`)
       setFolder(dir)
       setFolderReady(true)
       setFolderFiles(files)
@@ -121,7 +130,10 @@ export default function App() {
     try {
       await openFolder(await pickFolder())
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setError(`เปิดโฟลเดอร์ไม่ได้: ${e}`)
+      if (!(e instanceof DOMException && e.name === 'AbortError')) {
+        logError('open folder', e)
+        setError(`เปิดโฟลเดอร์ไม่ได้: ${e}`)
+      }
     }
   }
 
@@ -147,6 +159,9 @@ export default function App() {
     if (target && !(await confirmOverwrite(target, name, template.name))) return
 
     setBusy(true)
+    log(
+      `generate ${template.name} -> ${name} | league ${league} | unique >= ${settings.minListings} listings, exchange >= ${settings.minTraded} traded | warn >= ${hiddenWarnLabel(settings)} | safety ${settings.rescueHidden ? 'on' : 'off'} | locked ${settings.locked.length} | ${target ? 'folder' : 'download'}`,
+    )
     try {
       const bytes = template.handle ? await readFile(template.handle) : template.bytes!
       let prices = pricesRef.current
@@ -154,11 +169,18 @@ export default function App() {
         setStatus('กำลังดึงราคาจาก poe.ninja…')
         prices = await getPriceBook(league, undefined, setStatus)
         pricesRef.current = prices
+        log(`prices ${league}: ${prices.exchange.length} exchange, ${prices.listings.length} listings${prices.warnings.length ? ` | warnings: ${prices.warnings.join('; ')}` : ''}`)
       }
       setWarnings(prices.warnings)
 
       setStatus('กำลังสร้าง Filter…')
       const result = generateFilter(bytes, template.name, prices, settings)
+      const thin = result.retier.changes.filter((c) => c.kind === 'ThinVolume')
+      log(
+        `built ${result.bytes.length} bytes: moved ${result.retier.moved}, thin ${thin.length}, hidden ${result.hidden.length} (${result.hidden.filter((h) => h.rescued).length} rescued)`,
+      )
+      for (const h of result.hidden)
+        log(`  hidden ${h.name} ${formatPrice(prices.rates, h.price.divine)} [${h.reason}] line ${h.hiddenByLine}: ${h.hiddenByHeader} -> ${h.rescued ? `shown as ${h.rescueTier}` : 'HIDDEN'}`)
       if (target) {
         if (name.toLowerCase() === template.name.toLowerCase()) await writeFile(target, `${name}.bak`, bytes)
         await writeFile(target, name, result.bytes)
@@ -171,7 +193,8 @@ export default function App() {
       setTab('results')
     } catch (e) {
       setStatus('')
-      setError(`ผิดพลาด: ${e instanceof Error ? e.message : e}`)
+      logError('generate', e)
+      setError(`ผิดพลาด: ${e instanceof Error ? e.message : e} (รายละเอียดในแท็บ Log)`)
     } finally {
       setBusy(false)
     }
@@ -190,6 +213,8 @@ export default function App() {
   const stillHidden = hidden.filter((h) => !h.rescued)
   const rescuedNames = new Set(hidden.filter((h) => h.rescued).map((h) => h.name))
   const warnLabel = hiddenWarnLabel(settings)
+  const unknownHidden = new Set(hidden.filter((h) => h.reason === 'NotInFilter').map((h) => h.name))
+  const warnDivine = rates ? toDivine(rates, settings.hiddenWarnMin, settings.hiddenWarnUnit) * (1 - TOLERANCE) : 0
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -400,6 +425,7 @@ export default function App() {
             ['settings', 'เกณฑ์ราคา / ตัวเลือก'],
             ['hidden', `ของแพงที่ถูกซ่อน${hidden.length > 0 ? ` (${hidden.length})` : ''}`],
             ['unknown', 'ของใหม่ที่ Filter ไม่รู้จัก'],
+            ['log', 'Log'],
           ] as [Tab, string][]
         ).map(([key, label]) => (
           <button
@@ -438,9 +464,9 @@ export default function App() {
           (outcome && rates ? (
             <div>
               <p className="mb-3 text-sm text-zinc-400">
-                ของที่มีราคาบน poe.ninja แต่ไม่มีชื่อใน Filter ต้นแบบ — เว็บไม่เติมชื่อใหม่ลง Filter (ชื่อที่เกมไม่รู้จักอาจทำให้
-                Filter error) ในเกมของพวกนี้จะขึ้นตามกฎ unknown item (สีชมพู) ถ้าอยากให้ครบ ให้อัปเดต Filter ต้นแบบจาก
-                FilterBlade
+                ของที่มีราคาบน poe.ninja แต่ไม่มีชื่อใน Filter ต้นแบบ — เว็บไม่เติมชื่อใหม่ลง Filter (ชื่อที่เกมไม่รู้จักทำให้ทั้ง
+                Filter โหลดไม่ขึ้น) ช่อง "ในเกม" บอกว่า Filter ต้นแบบจะแสดงหรือซ่อนของพวกนี้ ถ้าถูกซ่อน ให้อัปเดต Filter
+                ต้นแบบจาก FilterBlade
               </p>
               <div className="max-h-[60vh] overflow-auto rounded border border-zinc-800">
                 <table className="w-full text-sm">
@@ -449,6 +475,7 @@ export default function App() {
                       <th className="px-3 py-2 font-medium">หมวด poe.ninja</th>
                       <th className="px-3 py-2 font-medium">ชื่อ / Base</th>
                       <th className="px-3 py-2 font-medium">ราคา</th>
+                      <th className="px-3 py-2 font-medium">ในเกม</th>
                       <th className="px-3 py-2 font-medium">ราคามาจาก</th>
                     </tr>
                   </thead>
@@ -458,6 +485,15 @@ export default function App() {
                         <td className="px-3 py-1.5 text-zinc-400">{item.category}</td>
                         <td className="px-3 py-1.5">{item.key}</td>
                         <td className="px-3 py-1.5 tabular-nums">{formatPrice(rates, item.divine)}</td>
+                        <td className="px-3 py-1.5 whitespace-nowrap">
+                          {unknownHidden.has(item.key) ? (
+                            <span className="text-red-400">⚠ ถูกซ่อน</span>
+                          ) : item.divine >= warnDivine ? (
+                            <span className="text-zinc-300">แสดง</span>
+                          ) : (
+                            <span className="text-zinc-500" title="ถูกกว่าเกณฑ์แจ้งเตือน จึงไม่ได้ตรวจ">—</span>
+                          )}
+                        </td>
                         <td className="px-3 py-1.5 text-zinc-400">{item.source === item.key ? '' : item.source}</td>
                       </tr>
                     ))}
@@ -468,6 +504,28 @@ export default function App() {
           ) : (
             <p className="text-sm text-zinc-400">สร้าง Filter ก่อน แล้วรายการจะแสดงที่นี่</p>
           ))}
+        {tab === 'log' && (
+          <div>
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <button
+                className="btn"
+                onClick={() => {
+                  log('download log')
+                  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')
+                  download(`HWFilterAuto-web-log-${stamp}.txt`, new TextEncoder().encode(logReport(settings)))
+                }}
+              >
+                ดาวน์โหลด Log
+              </button>
+              <span className="text-xs text-zinc-500">
+                เก็บไว้ใน browser นี้เท่านั้น ไม่ถูกส่งไปไหน — ถ้าเจอปัญหา ดาวน์โหลดแล้วส่งไฟล์นี้มาที่ GitHub Issues ได้
+              </span>
+            </div>
+            <pre className="max-h-[60vh] overflow-auto rounded border border-zinc-800 bg-zinc-950 p-3 text-xs whitespace-pre-wrap text-zinc-300">
+              {logLines.length ? logLines.join('\n') : 'ยังไม่มี log'}
+            </pre>
+          </div>
+        )}
       </div>
 
       <footer className="mt-10 border-t border-zinc-800 pt-4 text-xs text-zinc-500">

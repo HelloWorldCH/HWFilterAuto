@@ -68,6 +68,7 @@ function settings(patch: Partial<TierSettings> = {}): TierSettings {
       uniques: { profile: 'uniques', source: 'UniqueBases', label: 'Uniques' },
     },
     minListings: 5,
+    minTraded: 3,
     unpricedToLowest: false,
     locked: [],
     hiddenWarnMin: 5,
@@ -126,6 +127,41 @@ describe('hidden valuables', () => {
     const out = text(result.bytes)
     expect(out).not.toContain(SAFETY_START)
     expect(out).toContain('# Warning  : 1 items worth >= 5 c are hidden by this filter (safety net off)')
+  })
+
+  it('warns about a valuable item the template does not name, without adding it', () => {
+    // A catch-all at the end hides every other currency; the template has no Orb of Annulment.
+    const template = TEMPLATE + ['Hide # $type->hideall', '\tClass == "Stackable Currency"', '\tSetFontSize 18', ''].join('\n')
+    const book: PriceBook = {
+      ...BOOK,
+      exchange: [...BOOK.exchange, { name: 'Orb of Annulment', category: 'Currency', divine: 0.5, volumeDivine: 50 }],
+    }
+    const result = generateFilter(new TextEncoder().encode(template), 'test.filter', book, settings(), new Date(2026, 11, 22, 12, 0))
+    const annul = result.hidden.find((h) => h.name === 'Orb of Annulment')!
+    expect([annul.reason, annul.rescued, annul.typeLabel, annul.hiddenByHeader]).toEqual([
+      'NotInFilter',
+      false,
+      'Currency',
+      'Hide # $type->hideall',
+    ])
+    const out = text(result.bytes)
+    expect(out).not.toContain('Orb of Annulment')
+    expect(out).toContain('# Warning  : 1 items worth >= 5 c are not in the template and are hidden (update the template)')
+    expect(out).toContain('# Safety   : 1 items worth >= 5 c')
+  })
+
+  it('keeps the template tier for a price with too few trades', () => {
+    // Exalted Orb at 2.5 c would go from C to B, but only one was traded.
+    const book: PriceBook = {
+      ...BOOK,
+      exchange: [...BOOK.exchange, { name: 'Exalted Orb', category: 'Currency', divine: 0.1, volumeDivine: 0.1 }],
+    }
+    const build = (minTraded: number) =>
+      generateFilter(new TextEncoder().encode(TEMPLATE), 'test.filter', book, settings({ minTraded }), new Date(2026, 11, 22, 12, 0))
+    const thin = build(3).retier.changes.find((c) => c.name === 'Exalted Orb')!
+    expect([thin.kind, thin.oldTier, thin.newTier, thin.price?.traded]).toEqual(['ThinVolume', 'C', 'C', 1])
+    const moved = build(0).retier.changes.find((c) => c.name === 'Exalted Orb')!
+    expect([moved.kind, moved.newTier]).toEqual(['Moved', 'B'])
   })
 
   it('replaces the safety blocks when a generated file is used as the template', () => {

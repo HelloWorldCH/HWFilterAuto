@@ -7,8 +7,11 @@ import type { PricedItem, ResolvedPrices } from './prices.ts'
 import type { TierProfile, TierSettings, TypeRule } from './tierSettings.ts'
 import { type Rates, toDivine } from './units.ts'
 
-/** Moved: priced, other tier. Same: priced, right tier. NoPrice: kept. Locked: left alone on purpose. */
-export type TierChangeKind = 'Moved' | 'Same' | 'NoPrice' | 'Locked'
+/**
+ * Moved: priced, other tier. Same: priced, right tier. NoPrice: kept. Locked: left alone on purpose.
+ * ThinVolume: a price with too few trades behind it, kept.
+ */
+export type TierChangeKind = 'Moved' | 'Same' | 'NoPrice' | 'Locked' | 'ThinVolume'
 
 export interface TierChange {
   type: string
@@ -102,6 +105,11 @@ function retierType(
     }
 
     const price = map.get(name) ?? null
+    const thin = !price && rule.source === 'Items' ? prices.thin.get(name) : undefined
+    if (thin) {
+      changes.push({ ...base, price: thin, newTier: oldTier, newShown: oldShown, kind: 'ThinVolume', newStyle: oldStyle })
+      continue
+    }
     let wanted: string
     if (price) wanted = chooseTier(profile, price.divine, prices.rates)
     else if (settings.unpricedToLowest) wanted = profile.tiers[profile.tiers.length - 1].tier

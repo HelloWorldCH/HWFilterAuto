@@ -43,6 +43,21 @@ export function ThresholdsPanel({ settings, onChange }: Props) {
           />
           ชิ้น (กันราคาปลอม)
         </label>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          Currency / Rune / Omen ต้องซื้อขายอย่างน้อย
+          <input
+            type="number"
+            min={0}
+            step="any"
+            className="input w-20"
+            value={settings.minTraded}
+            onChange={(e) => {
+              const value = e.target.valueAsNumber
+              if (Number.isFinite(value) && value >= 0) onChange({ ...settings, minTraded: value })
+            }}
+          />
+          ชิ้น (น้อยกว่านี้คง tier เดิม)
+        </label>
         <label className="mt-3 flex items-start gap-2 text-sm">
           <input
             type="checkbox"

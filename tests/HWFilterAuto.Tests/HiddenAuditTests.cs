@@ -168,6 +168,51 @@ public class HiddenAuditTests
     }
 
     [Fact]
+    public void Item_the_template_does_not_name_is_warned_about_but_not_added()
+    {
+        // A catch-all at the end hides every other currency; the template has no Orb of Annulment.
+        var template = Template + string.Join("\n", "Hide # $type->hideall", "\tClass == \"Stackable Currency\"", "\tSetFontSize 18", "");
+        var book = new PriceBook
+        {
+            League = Book.League,
+            Rates = Book.Rates,
+            FetchedAt = Book.FetchedAt,
+            Exchange = [.. Book.Exchange, new ExchangePrice("Orb of Annulment", "Currency", 0.5, 50)],
+            Listings = Book.Listings,
+        };
+        var result = FilterGenerator.Build(Encoding.UTF8.GetBytes(template), "test.filter", book, Settings(),
+            new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero));
+
+        var annul = result.Hidden.Single(h => h.Name == "Orb of Annulment");
+        Assert.Equal((HiddenReason.NotInFilter, false, "Currency"), (annul.Reason, annul.Rescued, annul.TypeLabel));
+        Assert.Equal("Hide # $type->hideall", annul.HiddenByHeader);
+        var output = Text(result.Bytes);
+        Assert.DoesNotContain("Orb of Annulment", output);
+        Assert.Contains("# Warning  : 1 items worth >= 5 c are not in the template and are hidden (update the template)", output);
+        Assert.Contains("# Safety   : 1 items worth >= 5 c", output);
+    }
+
+    [Fact]
+    public void Price_with_too_few_trades_keeps_the_template_tier()
+    {
+        // Exalted Orb at 2.5 c would go from C to B, but only one was traded.
+        var book = new PriceBook
+        {
+            League = Book.League,
+            Rates = Book.Rates,
+            FetchedAt = Book.FetchedAt,
+            Exchange = [.. Book.Exchange, new ExchangePrice("Exalted Orb", "Currency", 0.1, 0.1)],
+            Listings = Book.Listings,
+        };
+        BuiltFilter Build(double minTraded) => FilterGenerator.Build(Encoding.UTF8.GetBytes(Template), "test.filter", book,
+            Settings(s => s.MinTraded = minTraded), new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero));
+
+        var thin = Build(3).Retier.Changes.Single(c => c.Name == "Exalted Orb");
+        Assert.Equal((TierChangeKind.ThinVolume, "C", "C", 1.0), (thin.Kind, thin.OldTier, thin.NewTier, thin.Price!.Traded));
+        Assert.Equal((TierChangeKind.Moved, "B"), Build(0).Retier.Changes.Single(c => c.Name == "Exalted Orb") is var moved ? (moved.Kind, moved.NewTier) : default);
+    }
+
+    [Fact]
     public void Conditions_it_cannot_judge_count_as_not_met()
     {
         var doc = FilterDocument.Parse(string.Join("\n", "Hide", "\tWidth >= 2", "\tBaseType == \"Silk Robe\"", ""));

@@ -16,7 +16,7 @@ namespace HWFilterAuto;
 public partial class MainWindow : Window
 {
     private const string AllCategories = "ทุกหมวด";
-    private static readonly string[] KindFilters = ["เฉพาะที่ย้าย tier", "ทุกอย่างที่มีราคา", "ไม่มีราคา (คง tier เดิม)", "ล็อกไว้", "ทั้งหมด"];
+    private static readonly string[] KindFilters = ["เฉพาะที่ย้าย tier", "ทุกอย่างที่มีราคา", "ไม่มีราคา (คง tier เดิม)", "ล็อกไว้", "ซื้อขายน้อย (คง tier เดิม)", "ทั้งหมด"];
     private static readonly TimeSpan PriceReuse = TimeSpan.FromMinutes(10);
 
     private readonly AppSettings _settings;
@@ -31,6 +31,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"HWFilterAuto {FilterGenerator.Version}";
+        LogPathText.Text = "ไฟล์ log: " + AppLog.Folder;
+        LogBox.Text = string.Join(Environment.NewLine, AppLog.Session) + Environment.NewLine;
+        AppLog.Written += line => Dispatcher.BeginInvoke(() => LogBox.AppendText(line + Environment.NewLine));
         _settings = AppSettings.Load();
 
         ResultGrid.ItemsSource = _rows;
@@ -161,6 +164,7 @@ public partial class MainWindow : Window
         GeneralTiers.ItemsSource = _generalRows;
         UniqueTiers.ItemsSource = _uniqueRows;
         MinListingsBox.Text = _settings.Tiers.MinListings.ToString(CultureInfo.InvariantCulture);
+        MinTradedBox.Text = _settings.Tiers.MinTraded.ToString("0.##", CultureInfo.InvariantCulture);
         UnpricedLowestBox.IsChecked = _settings.Tiers.UnpricedToLowest;
         HiddenWarnBox.Text = _settings.Tiers.HiddenWarnMin.ToString("0.###", CultureInfo.InvariantCulture);
         HiddenWarnUnitBox.SelectedItem = Rates.ShortName(_settings.Tiers.HiddenWarnUnit);
@@ -183,6 +187,9 @@ public partial class MainWindow : Window
         if (!int.TryParse(MinListingsBox.Text.Trim(), out var minListings) || minListings < 0)
             return "จำนวนคนขายขั้นต่ำต้องเป็นตัวเลข";
         _settings.Tiers.MinListings = minListings;
+        if (!TryParseNumber(MinTradedBox.Text, out var minTraded) || minTraded < 0)
+            return "จำนวนที่ซื้อขายขั้นต่ำต้องเป็นตัวเลข";
+        _settings.Tiers.MinTraded = minTraded;
         _settings.Tiers.UnpricedToLowest = UnpricedLowestBox.IsChecked == true;
         if (!TryParseNumber(HiddenWarnBox.Text, out var warnMin) || warnMin < 0)
             return "ราคาที่ถือว่าแพงต้องเป็นตัวเลข";
@@ -270,6 +277,7 @@ public partial class MainWindow : Window
 
             SetStatus("กำลังสร้าง Filter…");
             var tiers = _settings.Tiers;
+            Log($"สร้างจาก {template.Path} → {outputPath} | ลีค {league.Name} | unique ≥ {tiers.MinListings} listing, exchange ≥ {tiers.MinTraded:0.##} ชิ้น | เตือน ≥ {HiddenAudit.WarnLabel(tiers)} | กันซ่อน {(tiers.RescueHidden ? "เปิด" : "ปิด")} | ล็อก {tiers.Locked.Count}");
             var result = await Task.Run(() => FilterGenerator.Generate(template.Path, outputPath, prices, tiers));
             ShowResult(result);
             Tabs.SelectedItem = ResultsTab;
@@ -283,15 +291,18 @@ public partial class MainWindow : Window
                     ? $"  |  ⚠ ต้นแบบซ่อนของราคา ≥ {warn} อยู่ {result.Hidden.Count} ชิ้น — เปิดให้แสดงแล้ว (ดูแท็บ ของแพงที่ถูกซ่อน)"
                     : $"  |  ⚠ ของราคา ≥ {warn} {stillHidden} ชิ้นจะถูกซ่อนในเกม (ดูแท็บ ของแพงที่ถูกซ่อน)";
             SetStatus($"สร้างแล้ว: {Path.GetFileName(result.OutputPath)} — ย้าย {result.Retier.Moved} ไอเทม  |  1 div = {rates.ExaltedPerDivine:0.#} ex = {rates.ChaosPerDivine:0.#} c{hiddenNote}  |  ในเกม: Options → Game → Item Filter → เลือกไฟล์นี้");
+            var thin = result.Retier.Changes.Where(c => c.Kind == TierChangeKind.ThinVolume).ToList();
+            if (thin.Count > 0)
+                Log($"ซื้อขายน้อย คง tier เดิม {thin.Count} ไอเทม: " + string.Join(", ", thin.Take(15).Select(c => $"{c.Name} {rates.Format(c.Price!.Divine)} (~{c.Price.Traded:0.#} ชิ้น)")));
             foreach (var h in result.Hidden)
-                Log($"ซ่อนของแพง: {h.Name} ({rates.Format(h.Price.Divine)}) บรรทัด {h.HiddenByLine}: {h.HiddenByHeader} → {(h.Rescued ? $"แสดงแล้วด้วยสีของ {h.RescueTier}" : "ยังถูกซ่อน")}");
+                Log($"ซ่อนของแพง: {h.Name} ({rates.Format(h.Price.Divine)}) [{h.Reason}] บรรทัด {h.HiddenByLine}: {h.HiddenByHeader} → {(h.Rescued ? $"แสดงแล้วด้วยสีของ {h.RescueTier}" : "ยังถูกซ่อน")}");
             Log($"เขียน {result.OutputPath} (จากต้นแบบ {template.Path})");
             if (result.BackupPath is not null)
                 Log($"สำรองไฟล์เดิมไว้ที่ {result.BackupPath}");
         }
         catch (Exception ex)
         {
-            SetStatus("ผิดพลาด: " + ex.Message);
+            SetStatus("ผิดพลาด: " + ex.Message + " (รายละเอียดในแท็บ Log)");
             Log("ผิดพลาด: " + ex);
         }
         finally
@@ -338,15 +349,18 @@ public partial class MainWindow : Window
                 To = change.NewTier,
                 Shown = change.NewShown ? "แสดง" : "ซ่อน",
                 Status = DescribeChange(change, settings),
-                Source = change.Price is null ? ""
+                Source = (change.Price is null ? ""
                     : change.Price.Source == change.Name ? change.Price.Category
-                    : $"{change.Price.Source} ({change.Price.Category})",
+                    : $"{change.Price.Source} ({change.Price.Category})")
+                    + (change.Kind == TierChangeKind.ThinVolume ? $" · ซื้อขายแค่ ~{change.Price!.Traded:0.#} ชิ้น" : ""),
                 Kind = change.Kind,
                 HasPrice = change.Price is not null,
             });
         }
 
         _unknown.Clear();
+        var hiddenNames = result.Hidden.Where(h => h.Reason == HiddenReason.NotInFilter).Select(h => h.Name).ToHashSet(StringComparer.Ordinal);
+        var warnDivine = rates.ToDivine(settings.HiddenWarnMin, settings.HiddenWarnUnit) * (1 - Retierer.Tolerance);
         foreach (var item in result.Retier.NotInTemplate)
         {
             _unknown.Add(new UnknownRow
@@ -355,6 +369,7 @@ public partial class MainWindow : Window
                 Name = item.Key,
                 PriceValue = item.Divine,
                 PriceText = rates.Format(item.Divine),
+                Shown = hiddenNames.Contains(item.Key) ? "⚠ ถูกซ่อน" : item.Divine >= warnDivine ? "แสดง" : "— (ถูกกว่าเกณฑ์เตือน)",
                 Source = item.Source == item.Key ? "" : item.Source,
             });
         }
@@ -368,8 +383,15 @@ public partial class MainWindow : Window
                 PriceValue = h.Price.Divine,
                 PriceText = rates.Format(h.Price.Divine),
                 Source = h.Price.Source == h.Name ? h.TypeLabel : $"{h.Price.Source} ({h.TypeLabel})",
-                HiddenBy = $"{(h.Reason == HiddenReason.OwnBlock ? "tier ของมันเองตั้งเป็น Hide" : "block อื่นที่อยู่ก่อนซ่อนไว้")} · บรรทัด {h.HiddenByLine}: {h.HiddenByHeader}",
-                Outcome = h.Rescued ? $"แสดงแล้ว (สีของ {(h.RescueTier.Length > 0 ? h.RescueTier : "block เดิม")})" : "ยังถูกซ่อน",
+                HiddenBy = $"{h.Reason switch
+                {
+                    HiddenReason.OwnBlock => "tier ของมันเองตั้งเป็น Hide",
+                    HiddenReason.NotInFilter => "ไม่มีชื่อใน Filter ต้นแบบ และ block ทั่วไปซ่อนไว้",
+                    _ => "block อื่นที่อยู่ก่อนซ่อนไว้",
+                }} · บรรทัด {h.HiddenByLine}: {h.HiddenByHeader}",
+                Outcome = h.Rescued ? $"แสดงแล้ว (สีของ {(h.RescueTier.Length > 0 ? h.RescueTier : "block เดิม")})"
+                    : h.Reason == HiddenReason.NotInFilter ? "ยังถูกซ่อน — อัปเดต Filter ต้นแบบจาก FilterBlade"
+                    : "ยังถูกซ่อน",
             });
         }
         var warnText = HiddenAudit.WarnLabel(_settings.Tiers);
@@ -396,6 +418,8 @@ public partial class MainWindow : Window
                 return "ไม่มีราคา";
             case TierChangeKind.Locked:
                 return "ล็อก";
+            case TierChangeKind.ThinVolume:
+                return "ซื้อขายน้อย";
         }
 
         if (change.Price is null)
@@ -422,6 +446,7 @@ public partial class MainWindow : Window
             1 => row.HasPrice,
             2 => row.Kind == TierChangeKind.NoPrice,
             3 => row.Kind == TierChangeKind.Locked,
+            4 => row.Kind == TierChangeKind.ThinVolume,
             _ => true,
         };
         if (!ok)
@@ -475,8 +500,38 @@ public partial class MainWindow : Window
 
     private void SetStatus(string text) => StatusText.Text = text;
 
-    private void Log(string text) =>
-        LogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {text}{Environment.NewLine}");
+    private static void Log(string text) => AppLog.Write(text);
+
+    private void ExportLog_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "ส่งออก Log",
+            FileName = $"HWFilterAuto-log-{DateTime.Now:yyyyMMdd-HHmm}.zip",
+            Filter = "Zip (*.zip)|*.zip",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            TrySaveSettings();
+            AppLog.Export(dialog.FileName);
+            SetStatus("ส่งออก Log แล้ว: " + dialog.FileName + " — ส่งไฟล์นี้ให้ผู้พัฒนาได้เลย");
+            Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"/select,\"{dialog.FileName}\"", UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            SetStatus("ส่งออก Log ไม่ได้: " + ex.Message);
+            AppLog.Error("export log", ex);
+        }
+    }
+
+    private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(AppLog.Folder);
+        Process.Start(new ProcessStartInfo { FileName = AppLog.Folder, UseShellExecute = true });
+    }
 
     private sealed record TemplateItem(string Path)
     {
@@ -555,6 +610,7 @@ public sealed class UnknownRow
 {
     public string Category { get; init; } = "";
     public string Name { get; init; } = "";
+    public string Shown { get; init; } = "";
     public string PriceText { get; init; } = "";
     public double PriceValue { get; init; }
     public string Source { get; init; } = "";

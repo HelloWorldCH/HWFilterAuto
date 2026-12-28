@@ -32,6 +32,8 @@ export interface TierSettings {
   types: Record<string, TypeRule>
   /** A unique (or precursor tablet) price counts only with at least this many listings. */
   minListings: number
+  /** An exchange price counts only when about this many items were traded; fewer keeps the template tier. */
+  minTraded: number
   /** A tiered item with no price goes to the lowest tier instead of keeping its template tier. */
   unpricedToLowest: boolean
   /** Item names never moved, whatever their price. */
@@ -83,6 +85,7 @@ export function createDefaultSettings(): TierSettings {
     },
     types: structuredClone(DEFAULT_TYPES),
     minListings: 5,
+    minTraded: 3,
     unpricedToLowest: false,
     locked: [],
     hiddenWarnMin: 5,
@@ -99,6 +102,7 @@ export function normalizeSettings(saved: Partial<TierSettings> | null | undefine
     profiles: { ...defaults.profiles, ...(saved.profiles ?? {}) },
     types: { ...(saved.types ?? {}) },
     minListings: typeof saved.minListings === 'number' ? saved.minListings : defaults.minListings,
+    minTraded: typeof saved.minTraded === 'number' && saved.minTraded >= 0 ? saved.minTraded : defaults.minTraded,
     unpricedToLowest: saved.unpricedToLowest === true,
     locked: Array.isArray(saved.locked) ? saved.locked.filter((l) => typeof l === 'string') : [],
     hiddenWarnMin: typeof saved.hiddenWarnMin === 'number' ? saved.hiddenWarnMin : defaults.hiddenWarnMin,

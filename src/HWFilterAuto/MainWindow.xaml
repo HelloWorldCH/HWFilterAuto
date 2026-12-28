@@ -162,6 +162,11 @@
                                 <TextBox x:Name="MinListingsBox" Width="60" Margin="8,0" VerticalContentAlignment="Center" />
                                 <TextBlock Text="ชิ้น (กันราคาปลอม)" VerticalAlignment="Center" />
                             </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
+                                <TextBlock Text="Currency / Rune / Omen ต้องซื้อขายอย่างน้อย" VerticalAlignment="Center" />
+                                <TextBox x:Name="MinTradedBox" Width="60" Margin="8,0" VerticalContentAlignment="Center" />
+                                <TextBlock Text="ชิ้น (น้อยกว่านี้คง tier เดิม)" VerticalAlignment="Center" />
+                            </StackPanel>
                             <CheckBox x:Name="UnpricedLowestBox" Margin="0,8,0,0">
                                 <TextBlock TextWrapping="Wrap"
                                            Text="ของที่ poe.ninja ไม่มีราคา → ย้ายไป tier ต่ำสุด (ปกติจะคง tier เดิมของ Filter ต้นแบบ)" />
@@ -221,13 +226,14 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
-                               Text="ของที่มีราคาบน poe.ninja แต่ไม่มีชื่อใน Filter ต้นแบบ — โปรแกรมไม่เติมชื่อใหม่ลง Filter (กันเกมแจ้ง error) ของพวกนี้จะโผล่ตามกฎ 'unknown item' ของ Filter (สีชมพู) ถ้าอยากให้ครบ ให้อัปเดต Filter ต้นแบบจาก FilterBlade" />
+                               Text="ของที่มีราคาบน poe.ninja แต่ไม่มีชื่อใน Filter ต้นแบบ — โปรแกรมไม่เติมชื่อใหม่ลง Filter (ชื่อที่เกมไม่รู้จักทำให้ทั้ง Filter โหลดไม่ขึ้น) ช่อง 'ในเกม' บอกว่า Filter ต้นแบบจะแสดงหรือซ่อนของพวกนี้ ถ้าถูกซ่อน ให้อัปเดต Filter ต้นแบบจาก FilterBlade" />
                     <DataGrid Grid.Row="1" x:Name="UnknownGrid" AutoGenerateColumns="False" IsReadOnly="True"
                               HeadersVisibility="Column" GridLinesVisibility="None">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="หมวด poe.ninja" Binding="{Binding Category}" Width="170" />
                             <DataGridTextColumn Header="ชื่อ / Base" Binding="{Binding Name}" Width="2*" />
                             <DataGridTextColumn Header="ราคา" Binding="{Binding PriceText}" SortMemberPath="PriceValue" Width="90" />
+                            <DataGridTextColumn Header="ในเกม" Binding="{Binding Shown}" Width="140" />
                             <DataGridTextColumn Header="ราคามาจาก" Binding="{Binding Source}" Width="2*" />
                         </DataGrid.Columns>
                     </DataGrid>
@@ -235,8 +241,19 @@
             </TabItem>
 
             <TabItem Header="Log">
-                <TextBox x:Name="LogBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                         FontFamily="Consolas" Margin="0,8,0,0" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="ส่งออก Log (zip)" Click="ExportLog_Click" Padding="14,4" />
+                        <Button Content="เปิดโฟลเดอร์ Log" Click="OpenLogFolder_Click" Padding="14,4" Margin="8,0,0,0" />
+                        <TextBlock x:Name="LogPathText" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </StackPanel>
+                    <TextBox Grid.Row="1" x:Name="LogBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             FontFamily="Consolas" />
+                </Grid>
             </TabItem>
         </TabControl>
     </Grid>

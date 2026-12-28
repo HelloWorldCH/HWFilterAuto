@@ -21,7 +21,8 @@ internal static class Cli
         Usage:
           HWFilterAuto.exe                       open the window
           HWFilterAuto.exe --template <file> [--league <name>] [--output <file>]
-                           [--min-listings <n>] [--unpriced-lowest] [--no-safety] [--report <file.csv>]
+                           [--min-listings <n>] [--min-traded <n>] [--unpriced-lowest] [--no-safety]
+                           [--report <file.csv>]
           HWFilterAuto.exe --list-leagues
 
           --template   filter to start from (its colours and sounds are kept)
@@ -29,9 +30,12 @@ internal static class Cli
                        else the first current league)
           --output     file to write (default: <template>_auto.filter next to the template)
           --report     also write every item's price and tier to a CSV file
+          --min-traded an exchange price (currency, runes, omens...) needs about this many
+                       items traded, else the item keeps its template tier (default 3)
           --no-safety  only warn about valuable items the template hides; do not add
                        the Show blocks that keep them visible
         Price thresholds are the ones saved in the window (%APPDATA%\HWFilterAuto\settings.json).
+        Log files: %APPDATA%\HWFilterAuto\logs (or logs\ next to a portable settings file).
         """;
 
     [DllImport("kernel32.dll")]
@@ -52,6 +56,8 @@ internal static class Cli
         catch (Exception ex)
         {
             Console.WriteLine("Error: " + ex.Message);
+            Console.WriteLine("Log    : " + AppLog.CurrentFile);
+            AppLog.Error("command line", ex);
             return 1;
         }
     }
@@ -72,6 +78,7 @@ internal static class Cli
                 case "--output": output = Next(); break;
                 case "--report": report = Next(); break;
                 case "--min-listings": tiers.MinListings = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                case "--min-traded": tiers.MinTraded = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--unpriced-lowest": tiers.UnpricedToLowest = true; break;
                 case "--no-safety": tiers.RescueHidden = false; break;
                 case "--list-leagues":
@@ -117,7 +124,9 @@ internal static class Cli
         foreach (var warning in book.Warnings)
             Console.WriteLine($"Warning  : {warning}");
 
+        AppLog.Write($"league {league}: {book.Exchange.Count} exchange, {book.Listings.Count} listings, warnings: {string.Join("; ", book.Warnings)}");
         var result = FilterGenerator.Generate(template, output, book, tiers);
+        AppLog.Write($"wrote {result.OutputPath} from {template}: moved {result.Retier.Moved}, hidden {result.Hidden.Count} ({result.Hidden.Count(h => h.Rescued)} rescued)");
         var rates = book.Rates;
         Console.WriteLine($"Rates    : 1 div = {rates.ExaltedPerDivine:0.#} ex = {rates.ChaosPerDivine:0.#} c");
         Console.WriteLine($"Template : {template}");
@@ -134,6 +143,15 @@ internal static class Cli
             Console.WriteLine($"  {change.TypeLabel,-26} {change.Name,-42} {price,10}  {change.OldTier,4} -> {change.NewTier,-4} {(change.NewShown ? "" : "(hidden)")}");
         }
 
+        var thin = result.Retier.Changes.Where(c => c.Kind == TierChangeKind.ThinVolume).ToList();
+        if (thin.Count > 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Thin     : {thin.Count} items traded fewer than {tiers.MinTraded:0.##} times keep their template tier");
+            foreach (var c in thin.OrderByDescending(c => c.Price!.Divine).Take(10))
+                Console.WriteLine($"  {c.TypeLabel,-26} {c.Name,-42} {rates.Format(c.Price!.Divine),10}  ~{c.Price.Traded:0.#} traded, stays {c.OldTier}");
+        }
+
         Console.WriteLine();
         var warn = HiddenAudit.WarnLabel(tiers);
         if (result.Hidden.Count == 0)
@@ -147,7 +165,10 @@ internal static class Cli
             foreach (var h in result.Hidden)
             {
                 var label = h.Price.Source == h.Name ? h.Name : $"{h.Name} [{h.Price.Source}]";
-                Console.WriteLine($"  {label,-44} {rates.Format(h.Price.Divine),10}  line {h.HiddenByLine,5}: {h.HiddenByHeader}  -> {(h.Rescued ? "shown as " + h.RescueTier : "HIDDEN")}");
+                var outcome = h.Rescued ? "shown as " + h.RescueTier
+                    : h.Reason == HiddenReason.NotInFilter ? "HIDDEN (not in the template: update it)"
+                    : "HIDDEN";
+                Console.WriteLine($"  {label,-44} {rates.Format(h.Price.Divine),10}  line {h.HiddenByLine,5}: {h.HiddenByHeader}  -> {outcome}");
             }
         }
 

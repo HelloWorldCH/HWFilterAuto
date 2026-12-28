@@ -54,6 +54,12 @@ public sealed class TierSettings
     /// <summary>A unique (or precursor tablet) price counts only with at least this many listings: fewer is often a fake price.</summary>
     public int MinListings { get; set; } = 5;
 
+    /// <summary>
+    /// An exchange price (currency, runes, omens...) counts only when about this many items were traded:
+    /// fewer is often one odd trade. Such an item keeps its template tier.
+    /// </summary>
+    public double MinTraded { get; set; } = 3;
+
     /// <summary>When true, a tiered item with no price on poe.ninja goes to the lowest tier instead of keeping its template tier.</summary>
     public bool UnpricedToLowest { get; set; }
 

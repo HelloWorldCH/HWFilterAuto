@@ -9,6 +9,7 @@ const KINDS = [
   { value: 'priced', label: 'ทุกอย่างที่มีราคา' },
   { value: 'noprice', label: 'ไม่มีราคา (คง tier เดิม)' },
   { value: 'locked', label: 'ล็อกไว้' },
+  { value: 'thin', label: 'ซื้อขายน้อย (คง tier เดิม)' },
   { value: 'all', label: 'ทั้งหมด' },
 ] as const
 
@@ -40,6 +41,7 @@ export function ResultsTable({ changes, rates, settings, rescued, onToggleLock }
         if (kind === 'priced' && !c.price) return false
         if (kind === 'noprice' && c.kind !== 'NoPrice') return false
         if (kind === 'locked' && c.kind !== 'Locked') return false
+        if (kind === 'thin' && c.kind !== 'ThinVolume') return false
         if (category && c.typeLabel !== category) return false
         return !needle || c.name.toLowerCase().includes(needle)
       })
@@ -104,7 +106,13 @@ export function ResultsTable({ changes, rates, settings, rescued, onToggleLock }
                     <span className="inline-flex items-center gap-1.5">
                       <TierBadge label={c.newTier} style={c.newStyle} shown={c.newShown} />
                       <span className="text-xs text-zinc-500">
-                        {c.kind === 'Same' ? 'ตรงแล้ว' : c.kind === 'NoPrice' ? 'ไม่มีราคา' : 'ไม่ย้าย'}
+                        {c.kind === 'Same'
+                          ? 'ตรงแล้ว'
+                          : c.kind === 'NoPrice'
+                            ? 'ไม่มีราคา'
+                            : c.kind === 'ThinVolume'
+                              ? 'ซื้อขายน้อย'
+                              : 'ไม่ย้าย'}
                         {!c.newShown && ' · ซ่อน'}
                         {rescued.has(c.name) && ' · กันซ่อน'}
                       </span>
@@ -113,6 +121,12 @@ export function ResultsTable({ changes, rates, settings, rescued, onToggleLock }
                 </td>
                 <td className="px-3 py-1.5 text-zinc-400">
                   {c.price && (c.price.source === c.name ? c.price.category : `${c.price.source} (${c.price.category})`)}
+                  {c.kind === 'ThinVolume' && c.price?.traded !== undefined && (
+                    <span className="text-amber-300/80" title="ราคานี้มาจากการซื้อขายแค่ไม่กี่ครั้ง อาจเป็นราคาปลอม จึงไม่ย้าย tier">
+                      {' '}
+                      · ซื้อขายแค่ ~{c.price.traded.toFixed(1)} ชิ้น
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-1.5 text-center">
                   <button

@@ -56,12 +56,16 @@ export interface PricedItem {
   divine: number
   category: string
   source: string
+  /** Exchange items only: about how many were traded (poe.ninja volume / price). */
+  traded?: number
 }
 
 export interface ResolvedPrices {
   rates: Rates
   items: Map<string, PricedItem>
   uniqueBases: Map<string, PricedItem>
+  /** Exchange prices with too few trades to trust: the item keeps its template tier. */
+  thin: Map<string, PricedItem>
 }
 
 /** Reads a poe.ninja API path (below /poe2/api/) and returns the parsed JSON, or null on 404. */
@@ -225,13 +229,23 @@ export function readListings(root: Json, category: string): ListingPrice[] {
 
 /**
  * Turns the raw prices into the two lookups the tiering uses: item name to value, and unique base
- * type to the value of its most expensive unique.
+ * type to the value of its most expensive unique. An exchange price backed by fewer than `minTraded`
+ * items traded goes to `thin` instead: one or two trades at a silly price would otherwise give a cheap
+ * item the Divine Orb look.
  */
-export function resolvePrices(book: PriceBook, minListings: number): ResolvedPrices {
+export function resolvePrices(book: PriceBook, minListings: number, minTraded = 0): ResolvedPrices {
   const items = new Map<string, PricedItem>()
+  const thin = new Map<string, PricedItem>()
   for (const price of book.exchange) {
     if (price.divine <= 0) continue
-    keep(items, { key: price.name, divine: price.divine, category: price.category, source: price.name })
+    const traded = price.volumeDivine / price.divine
+    keep(traded < minTraded ? thin : items, {
+      key: price.name,
+      divine: price.divine,
+      category: price.category,
+      source: price.name,
+      traded,
+    })
   }
 
   const uniqueBases = new Map<string, PricedItem>()
@@ -241,7 +255,9 @@ export function resolvePrices(book: PriceBook, minListings: number): ResolvedPri
       keep(items, { key: price.baseType, divine: price.divine, category: price.category, source: price.baseType })
     else keep(uniqueBases, { key: price.baseType, divine: price.divine, category: price.category, source: price.name })
   }
-  return { rates: book.rates, items, uniqueBases }
+  // A name with a trusted price in one category is not thin because of another.
+  for (const key of items.keys()) thin.delete(key)
+  return { rates: book.rates, items, uniqueBases, thin }
 }
 
 function keep(map: Map<string, PricedItem>, item: PricedItem): void {

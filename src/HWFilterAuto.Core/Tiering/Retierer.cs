@@ -31,6 +31,9 @@ public enum TierChangeKind
 
     /// <summary>Left alone: locked by the player, or styled by hand (its own sound) in another block.</summary>
     Locked,
+
+    /// <summary>A price with too few trades behind it: kept where the template had it.</summary>
+    ThinVolume,
 }
 
 public sealed class RetierResult
@@ -121,6 +124,12 @@ public static class Retierer
             }
 
             map.TryGetValue(name, out var price);
+            if (price is null && rule.Source == PriceSource.Items && prices.Thin.TryGetValue(name, out var thin))
+            {
+                result.Changes.Add(new TierChange(type, rule.Label, name, thin, oldTier, oldTier, oldShown, TierChangeKind.ThinVolume));
+                continue;
+            }
+
             string wanted;
             if (price is not null)
                 wanted = ChooseTier(profile, price.Divine, prices.Rates);

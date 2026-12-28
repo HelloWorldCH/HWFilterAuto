@@ -24,16 +24,20 @@ public sealed class PriceBook
 
     /// <summary>
     /// Turns the raw prices into the two lookups the tiering uses: item name to value, and
-    /// unique base type to the value of its most expensive unique.
+    /// unique base type to the value of its most expensive unique. An exchange price backed by fewer
+    /// than <paramref name="minTraded"/> items traded goes to <see cref="ResolvedPrices.Thin"/> instead:
+    /// one or two trades at a silly price would otherwise give a cheap item the Divine Orb look.
     /// </summary>
-    public ResolvedPrices Resolve(int minListings)
+    public ResolvedPrices Resolve(int minListings, double minTraded = 0)
     {
         var items = new Dictionary<string, PricedItem>(StringComparer.Ordinal);
+        var thin = new Dictionary<string, PricedItem>(StringComparer.Ordinal);
         foreach (var price in Exchange)
         {
             if (price.Divine <= 0)
                 continue;
-            Keep(items, new PricedItem(price.Name, price.Divine, price.Category, price.Name));
+            var traded = price.VolumeDivine / price.Divine;
+            Keep(traded < minTraded ? thin : items, new PricedItem(price.Name, price.Divine, price.Category, price.Name, traded));
         }
 
         var uniqueBases = new Dictionary<string, PricedItem>(StringComparer.Ordinal);
@@ -48,7 +52,10 @@ public sealed class PriceBook
                 Keep(uniqueBases, new PricedItem(price.BaseType, price.Divine, price.Category, price.Name));
         }
 
-        return new ResolvedPrices(Rates, items, uniqueBases);
+        // A name with a trusted price in one category is not thin because of another.
+        foreach (var key in items.Keys)
+            thin.Remove(key);
+        return new ResolvedPrices(Rates, items, uniqueBases) { Thin = thin };
     }
 
     private static void Keep(Dictionary<string, PricedItem> map, PricedItem item)
@@ -62,9 +69,14 @@ public sealed class PriceBook
 /// One value used for tiering. <see cref="Source"/> names the item the value came from:
 /// for a unique base type it is the unique that made the base worth this much.
 /// </summary>
-public sealed record PricedItem(string Key, double Divine, string Category, string Source);
+/// <param name="Traded">Exchange items only: about how many were traded (poe.ninja volume / price).</param>
+public sealed record PricedItem(string Key, double Divine, string Category, string Source, double? Traded = null);
 
 public sealed record ResolvedPrices(
     Rates Rates,
     IReadOnlyDictionary<string, PricedItem> Items,
-    IReadOnlyDictionary<string, PricedItem> UniqueBases);
+    IReadOnlyDictionary<string, PricedItem> UniqueBases)
+{
+    /// <summary>Exchange prices with too few trades to trust: the item keeps its template tier.</summary>
+    public IReadOnlyDictionary<string, PricedItem> Thin { get; init; } = new Dictionary<string, PricedItem>();
+}

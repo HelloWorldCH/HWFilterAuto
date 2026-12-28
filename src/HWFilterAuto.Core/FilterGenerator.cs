@@ -45,12 +45,13 @@ public static class FilterGenerator
     {
         var doc = FilterDocument.Parse(template);
         doc.RemoveSafetyRegion();
-        var resolved = prices.Resolve(settings.MinListings);
+        var resolved = prices.Resolve(settings.MinListings, settings.MinTraded);
         var retier = Retierer.Apply(doc, resolved, settings);
 
         var hidden = HiddenAudit.FindHiddenValuables(doc, resolved, settings);
         var linesBefore = doc.Lines.Count;
-        if (settings.RescueHidden && hidden.Count > 0)
+        var rescuable = hidden.Count(HiddenAudit.CanRescue);
+        if (settings.RescueHidden && rescuable > 0)
             doc.InsertAtTop(HiddenAudit.BuildSafetyLines(doc, hidden, settings));
 
         var ci = CultureInfo.InvariantCulture;
@@ -62,12 +63,15 @@ public static class FilterGenerator
             $"Rates    : 1 div = {prices.Rates.ExaltedPerDivine.ToString("0.#", ci)} ex = {prices.Rates.ChaosPerDivine.ToString("0.#", ci)} c",
             $"Moved    : {retier.Moved} items to the tier that matches their price",
         };
-        if (hidden.Count > 0)
+        var warnLabel = HiddenAudit.WarnLabel(settings);
+        if (rescuable > 0)
         {
             notes.Add(settings.RescueHidden
-                ? $"Safety   : {hidden.Count} items worth >= {HiddenAudit.WarnLabel(settings)} that this filter hid are shown by the safety blocks below"
-                : $"Warning  : {hidden.Count} items worth >= {HiddenAudit.WarnLabel(settings)} are hidden by this filter (safety net off)");
+                ? $"Safety   : {rescuable} items worth >= {warnLabel} that this filter hid are shown by the safety blocks below"
+                : $"Warning  : {rescuable} items worth >= {warnLabel} are hidden by this filter (safety net off)");
         }
+        if (hidden.Count > rescuable)
+            notes.Add($"Warning  : {hidden.Count - rescuable} items worth >= {warnLabel} are not in the template and are hidden (update the template)");
         doc.SetGeneratedHeader(notes);
         var offset = doc.Lines.Count - linesBefore;
 
@@ -90,7 +94,7 @@ public static class FilterGenerator
                 h.HiddenByHeader,
                 h.Reason,
                 h.RescueTier,
-                simulator.Decide(new SimItem(h.Name, classes(h.Name), h.Rarity)).Shown))
+                simulator.Decide(new SimItem(h.Name, h.Classes, h.Rarity)).Shown))
             .ToList();
 
         return new BuiltFilter(doc.ToBytes(), retier, reports);
